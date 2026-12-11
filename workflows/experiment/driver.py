@@ -87,8 +87,9 @@ def claude(st: dict, prompt: str, model: str, label: str) -> str:
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--max-budget-usd", str(g["usage"]["call_guard_usd"]), "--permission-mode", "acceptEdits",
            "--allowedTools", TOOLS, "--add-dir", str(RUNS)]
+    t0 = time.time()
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    text, cost, win = "", None, None
+    text, cost, win, usage, turns = "", None, None, {}, None
     for line in proc.stdout.splitlines():
         try:
             ev = json.loads(line)
@@ -98,6 +99,7 @@ def claude(st: dict, prompt: str, model: str, label: str) -> str:
             win = (ev.get("rate_limit_info") or {}).get("unifiedWindows")
         if ev.get("type") == "result":
             text, cost = ev.get("result") or "", ev.get("total_cost_usd")
+            usage, turns = ev.get("usage") or {}, ev.get("num_turns")
             if ev.get("is_error"):
                 raise RuntimeError(f"{label}: {text[:300]}")
     if win:
@@ -105,6 +107,10 @@ def claude(st: dict, prompt: str, model: str, label: str) -> str:
     if cost is None:
         raise RuntimeError(f"{label}: no result from claude: {proc.stderr[-300:]}")
     st["calls"].append({"at": now(), "round": st["round"], "step": label, "model": model, "usd_est": cost,
+                        "seconds": round(time.time() - t0, 1), "turns": turns,
+                        "in_tokens": usage.get("input_tokens"), "out_tokens": usage.get("output_tokens"),
+                        "cache_read": usage.get("cache_read_input_tokens"),
+                        "cache_write": usage.get("cache_creation_input_tokens"),
                         "five_hour": st["usage"].get("five_hour"), "weekly": st["usage"].get("seven_day")})
     return text
 
@@ -140,7 +146,7 @@ def check_budget(st: dict) -> None:
         if week >= u["weekly_ceiling"]:
             raise Halt(f"weekly usage {week:.0%} reached the ceiling {u['weekly_ceiling']:.0%}")
         if week - base >= u["weekly_share"]:
-            raise Halt(f"loop has used {week - base:.0%} of the weekly limit (share {u['weekly_share']:.0%})")
+            raise Halt(f"workflow has used {week - base:.0%} of the weekly limit (share {u['weekly_share']:.0%})")
         if five < u["five_hour_ceiling"]:
             return
         wait = max(60, (st["usage"]["resets"]["five_hour"] or 0) - time.time() + 60)
@@ -214,9 +220,18 @@ def run_and_score(st: dict, g: dict, rd: Path) -> None:
     st["shortfalls"].append(round(short, 4))
     if short == 0:
         hold = g["scorer"]["holdout_cmd"]
-        if hold and subprocess.run(hold.format(round_dir=rd).split(), cwd=ROOT).returncode == 0:
-            save(st)
-            raise Halt("SUCCESS: all thresholds met on the tuning split and the held-out split")
+        if hold:
+            with (rd / "holdout.log").open("w") as log:
+                subprocess.run(hold.format(round_dir=rd).split(), cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                               check=True)
+            hm = json.loads((rd / "metrics_holdout.json").read_text())
+            margin = g.get("holdout_margin", 0.0)
+            missed = {k: hm.get(k, 0.0) for k, t in g["thresholds"].items() if hm.get(k, 0.0) < t["min"] - margin}
+            if not missed:
+                save(st)
+                raise Halt("SUCCESS: all thresholds met on the tuning split and the held-out split "
+                           f"(held-out: {hm})")
+            st["last_holdout_miss"] = missed  # tuning passed but held-out did not: keep going, more data needed
     p, s = g["plateau"], st["shortfalls"]
     if len(s) > p["rounds"] and min(s[-p["rounds"]:]) > min(s[:-p["rounds"]]) - p["min_gain"]:
         raise Halt(f"plateau: no gain of {p['min_gain']} over the last {p['rounds']} rounds")
@@ -234,15 +249,23 @@ def run_loop() -> None:
         while True:
             check_budget(st)
             print(f"[{now()}] round {st['round']} step {st['step']}", flush=True)
+            entry = {"at": now(), "round": st["round"], "step": st["step"]}
+            t0 = time.time()
             try:
                 do_step(st)
+                entry["outcome"] = "ok"
             except Halt:
+                entry["outcome"] = "halted"
                 raise
             except Exception as exc:  # noqa: BLE001
+                entry["outcome"] = f"failed: {str(exc)[:120]}"
                 st["failures"] += 1
                 print(f"step failed ({st['failures']}): {exc}", flush=True)
                 if st["failures"] >= goals()["max_consecutive_failures"]:
                     raise Halt(f"{st['failures']} failures in a row: {exc}") from exc
+            finally:
+                entry["seconds"] = round(time.time() - t0, 1)
+                st.setdefault("steps", []).append(entry)
             save(st)
     except Halt as h:
         st["halted"] = {"reason": str(h), "at": now()}
@@ -250,20 +273,45 @@ def run_loop() -> None:
         print(f"halted: {h}", flush=True)
 
 
-def status() -> None:
+def _dur(s: float | None) -> str:
+    s = int(s or 0)
+    return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m{s % 60:02d}s"
+
+
+def _k(n: int | None) -> str:
+    return "-" if n is None else f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def status(verbose: bool = False) -> None:
     st = load()
     u = st["usage"]
+    steps, calls = st.get("steps", []), [c for c in st["calls"] if c["step"] != "probe"]
     print(f"round {st['round']}, next step: {st['step']}, failures: {st['failures']}")
     print(f"usage: 5h {(u.get('five_hour') or 0):.0%}, week {(u.get('seven_day') or 0):.0%} "
           f"(week at start {(st['baseline_weekly'] or 0):.0%})")
     print(f"shortfall by round: {st['shortfalls']}")
     print(f"PAUSE: {PAUSE.exists()}  STOP: {STOP.exists()}  halted: {st['halted']}")
+    n_ok = sum(s["outcome"] == "ok" for s in steps)
+    print(f"steps run: {len(steps)} ({n_ok} ok), wall time {_dur(sum(s['seconds'] for s in steps))}; "
+          f"Claude calls: {len(calls)}, est. ${sum(c['usd_est'] or 0 for c in calls):.2f}, "
+          f"out {_k(sum(c.get('out_tokens') or 0 for c in calls))} tokens")
+    if verbose:
+        print("\nsteps (round step: time, outcome)")
+        for s in steps:
+            print(f"  {s['at'][:19]}  r{s['round']} {s['step']:<10} {_dur(s['seconds']):>7}  {s['outcome']}")
+        print("\nClaude calls (model, time, turns, tokens in/out/cache-read, est $, usage after)")
+        for c in st["calls"]:
+            print(f"  {c['at'][:19]}  r{c['round']} {c['step']:<10} {c['model']:<7} {_dur(c.get('seconds')):>7} "
+                  f"{c.get('turns') or '-':>3} turns  {_k(c.get('in_tokens'))}/{_k(c.get('out_tokens'))}/"
+                  f"{_k(c.get('cache_read'))}  ${(c['usd_est'] or 0):.2f}  "
+                  f"5h {(c['five_hour'] or 0):.0%} wk {(c['weekly'] or 0):.0%}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["run", "status", "pause", "stop", "resume"])
     ap.add_argument("--series", default="e0", help="series directory under workflows/experiment/series/")
+    ap.add_argument("-v", "--verbose", action="store_true", help="status: list every step and Claude call")
     args = ap.parse_args()
     cmd = args.cmd
     configure(args.series)
@@ -272,7 +320,7 @@ def main() -> None:
     elif cmd == "stop":
         STOP.touch()
     elif cmd == "status":
-        status()
+        status(args.verbose)
     else:
         PAUSE.unlink(missing_ok=True)
         run_loop()

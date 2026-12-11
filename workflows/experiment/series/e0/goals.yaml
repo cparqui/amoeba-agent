@@ -37,8 +37,8 @@ models:
   implement: sonnet  # writes and smoke-tests code, prompts, configs
 
 # --- Scorer ---------------------------------------------------------------------------
-# Until a human-approved scorer exists the workflow pauses after the first analysis.
+# The scorer is code in protected/ (human-reviewed). Without a tune_cmd the workflow stops after the baseline.
 # Command gets {round_dir}; must write {round_dir}/metrics.json: {metric: value, ...}.
 scorer:
-  tune_cmd: null
-  holdout_cmd: null
+  tune_cmd: "uv run python workflows/experiment/series/e0/protected/score.py --split tune {round_dir}"
+  holdout_cmd: "uv run python workflows/experiment/series/e0/protected/score.py --split holdout {round_dir}"

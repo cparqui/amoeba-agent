@@ -5,7 +5,7 @@ your Claude subscription. Progress is in a logbook per series, `docs/logbook/<se
 
 ```
 python -m workflows.experiment run       # start, or resume after a pause / crash / reboot
-python -m workflows.experiment status    # round, next step, usage, why it last stopped
+python -m workflows.experiment status    # round, next step, usage, why it last stopped (add -v for every step and call)
 python -m workflows.experiment pause     # finish the current step, then stop (resume with `run`)
 python -m workflows.experiment stop      # finish the current step, then stop for good
 ```
