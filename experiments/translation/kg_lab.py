@@ -64,6 +64,27 @@ Text: {"t": 3, "beacon": "active", "x": 8, "y": 1, "gate": {"locked": false}}
 
 """
 
+GRAMMAR_OPT = GRAMMAR.replace(
+    ' ", \\"neg\\": " bool ',
+    ' (", \\"neg\\": true")? ',
+).replace('bool ::= "true" | "false"\n', "")
+assert GRAMMAR_OPT != GRAMMAR and "bool" not in GRAMMAR_OPT
+
+
+def optional_neg(prompt: str) -> str:
+    """Round-4 variant: `neg` only appears when true; negated examples use real objects."""
+    for old, new in [
+        ('"r": "broken", "o": "true", "neg": true', '"r": "is", "o": "broken", "neg": true'),
+        ('"r": "locked", "o": "true", "neg": true', '"r": "is", "o": "locked", "neg": true'),
+        (', "o": ..., "neg": false}', ', "o": ...}'),
+        ('Negation: keep the positive relation and set "neg": true.',
+         'Negation: only if the text says not, no or never, keep the positive relation and add "neg": true. Otherwise leave "neg" out.'),
+    ]:
+        assert old in prompt, old
+        prompt = prompt.replace(old, new)
+    return prompt.replace(', "neg": false', "")
+
+
 NAMES_BLOCK = """Names already in the graph: {names}
 If the text refers to one of these things, use exactly that name. If it calls a listed thing by a new name, use the listed name and add (new_name, same_as, listed_name).
 
@@ -73,10 +94,11 @@ SEED_NAMES = ["self", "unknown"]
 MAX_NAMES = 30
 
 
-def build_prompt(text: str, names: list[str] | None = None, examples: str = "base") -> str:
+def build_prompt(text: str, names: list[str] | None = None, examples: str = "base", neg: str = "field") -> str:
     rules = RULES.replace("Text: {text}", FORMAT_EXAMPLES + "Text: {text}") if examples == "formats" else RULES
     block = NAMES_BLOCK.replace("{names}", ", ".join(names)) if names else ""
-    return rules.replace("Text: {text}", block + "Text: " + text)
+    out = rules.replace("Text: {text}", block + "Text: " + text)
+    return optional_neg(out) if neg == "optional" else out
 
 
 _VALUE = re.compile(r"^-?[\d.,()\s]+$")
@@ -135,15 +157,15 @@ async def run(ep, obs, args) -> tuple[list[dict], list[dict]]:
             shown = list(registry) if args.names == "running" else None
             for r in range(args.repeats):
                 c = await client.complete(
-                    SYSTEM, build_prompt(o["text"], shown, args.examples),
-                    grammar=GRAMMAR if args.decoding == "constrained" else None,
+                    SYSTEM, build_prompt(o["text"], shown, args.examples, args.neg),
+                    grammar=(GRAMMAR_OPT if args.neg == "optional" else GRAMMAR) if args.decoding == "constrained" else None,
                     temperature=args.temperature, max_tokens=args.max_tokens, seed=args.seed + r,
                 )
                 triples = parse_triples(c.text)
                 if shown is not None and r == 0 and triples:
                     update_registry(registry, triples)
                 ext.append({"obs_id": o["id"], "repeat": r, "ok": triples is not None, "triples": triples or []})
-                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": ("r02-names-running" if shown is not None else "r01-json-rules") + ("+formats" if args.examples == "formats" else ""),
+                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": ("r02-names-running" if shown is not None else "r01-json-rules") + ("+formats" if args.examples == "formats" else "") + ("+negopt" if args.neg == "optional" else ""),
                             "names_shown": shown,
                             "raw": c.text, "latency_s": c.latency_s,
                             "prompt_tokens": c.prompt_tokens, "completion_tokens": c.completion_tokens})
@@ -164,6 +186,7 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=400)
     ap.add_argument("--names", choices=["none", "running"], default="none")
     ap.add_argument("--examples", choices=["base", "formats"], default="base")
+    ap.add_argument("--neg", choices=["field", "optional"], default="field")
     ap.add_argument("--limit", type=int, default=None, help="only the first N observations (smoke test)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -171,9 +194,10 @@ def main() -> None:
     cfg = Config.load(args.config)
     obs = load_observations(args.gold)[: args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
-    shown_prompt = build_prompt("{text}", SEED_NAMES if args.names == "running" else None, args.examples)
-    (args.out / "prompt.txt").write_text(f"[system]\n{SYSTEM}\n\n[user]\n{shown_prompt}\n[grammar]\n{GRAMMAR}")
-    (args.out / "grammar.gbnf").write_text(GRAMMAR)
+    shown_prompt = build_prompt("{text}", SEED_NAMES if args.names == "running" else None, args.examples, args.neg)
+    grammar = GRAMMAR_OPT if args.neg == "optional" else GRAMMAR
+    (args.out / "prompt.txt").write_text(f"[system]\n{SYSTEM}\n\n[user]\n{shown_prompt}\n[grammar]\n{grammar}")
+    (args.out / "grammar.gbnf").write_text(grammar)
     with serving(cfg.endpoint(args.model), args.out) as (ep, _):
         ext, raw = asyncio.run(run(ep, obs, args))
     (args.out / "extractions.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ext))

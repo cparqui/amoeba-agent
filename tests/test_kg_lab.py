@@ -48,3 +48,22 @@ def test_update_registry():
     update_registry(names, [{"s": "Cup", "r": "on", "o": "table"}, {"s": "t", "r": "at", "o": "2,3"},
                             {"s": "self", "r": "energy", "o": 0.6}, {"s": "x", "r": "is", "o": "true"}])
     assert names == ["self", "table", "cup", "unknown"]
+
+
+def test_optional_neg_prompt_and_grammar():
+    import json
+    from experiments.translation.kg_lab import GRAMMAR, GRAMMAR_OPT
+    assert build_prompt("hi", None, "formats", "field") == build_prompt("hi", None, "formats")
+    p = build_prompt("hi", None, "formats", "optional")
+    assert '"neg": false' not in p and '"o": "true"' not in p
+    assert '"o": "broken", "neg": true' in p and '"o": "locked", "neg": true' in p
+    assert 'Otherwise leave "neg" out' in p
+    for line in p.splitlines():
+        if line.startswith('{"triples": [{'):
+            json.loads(line)
+    assert "bool" not in GRAMMAR_OPT and "bool" in GRAMMAR and "neg" in GRAMMAR_OPT
+
+
+def test_parse_missing_neg():
+    assert parse_triples('{"triples": [{"s": "a", "r": "is", "o": "b"}, {"s": "c", "r": "is", "o": "d", "neg": true}]}') == [
+        {"s": "a", "r": "is", "o": "b"}, {"s": "c", "r": "is", "o": "d", "neg": True}]
