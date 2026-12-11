@@ -54,8 +54,40 @@ Text: {text}
 """
 
 
-def build_prompt(text: str) -> str:
-    return RULES.replace("{text}", text)
+NAMES_BLOCK = """Names already in the graph: {names}
+If the text refers to one of these things, use exactly that name. If it calls a listed thing by a new name, use the listed name and add (new_name, same_as, listed_name).
+
+"""
+
+SEED_NAMES = ["self", "unknown"]
+MAX_NAMES = 30
+
+
+def build_prompt(text: str, names: list[str] | None = None) -> str:
+    if not names:
+        return RULES.replace("{text}", text)
+    block = NAMES_BLOCK.replace("{names}", ", ".join(names))
+    return RULES.replace("Text: {text}", block + "Text: " + text)
+
+
+_VALUE = re.compile(r"^-?[\d.,()\s]+$")
+
+
+def update_registry(names: list[str], triples: list[dict]) -> list[str]:
+    """Most-recent-first registry built only from the model's own triples (subjects, and string objects that are things)."""
+    for t in triples:
+        cands = [t["s"]]
+        if isinstance(t["o"], str):
+            cands.append(t["o"])
+        for c in cands:
+            c = c.strip().lower()
+            if len(c) < 2 or c in ("true", "false") or _VALUE.match(c):
+                continue
+            if c in names:
+                names.remove(c)
+            names.insert(0, c)
+    del names[MAX_NAMES:]
+    return names
 
 
 def parse_triples(raw: str) -> list[dict] | None:
@@ -88,17 +120,22 @@ def load_observations(gold: Path) -> list[dict]:
 
 async def run(ep, obs, args) -> tuple[list[dict], list[dict]]:
     client, ext, raw = Client(ep), [], []
+    registry = list(SEED_NAMES)
     try:
         for o in obs:
+            shown = list(registry) if args.names == "running" else None
             for r in range(args.repeats):
                 c = await client.complete(
-                    SYSTEM, build_prompt(o["text"]),
+                    SYSTEM, build_prompt(o["text"], shown),
                     grammar=GRAMMAR if args.decoding == "constrained" else None,
                     temperature=args.temperature, max_tokens=args.max_tokens, seed=args.seed + r,
                 )
                 triples = parse_triples(c.text)
+                if shown is not None and r == 0 and triples:
+                    update_registry(registry, triples)
                 ext.append({"obs_id": o["id"], "repeat": r, "ok": triples is not None, "triples": triples or []})
-                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": "r01-json-rules",
+                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": "r02-names-running" if shown is not None else "r01-json-rules",
+                            "names_shown": shown,
                             "raw": c.text, "latency_s": c.latency_s,
                             "prompt_tokens": c.prompt_tokens, "completion_tokens": c.completion_tokens})
     finally:
@@ -116,6 +153,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1234)
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--max-tokens", type=int, default=400)
+    ap.add_argument("--names", choices=["none", "running"], default="none")
     ap.add_argument("--limit", type=int, default=None, help="only the first N observations (smoke test)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -123,7 +161,8 @@ def main() -> None:
     cfg = Config.load(args.config)
     obs = load_observations(args.gold)[: args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "prompt.txt").write_text(f"[system]\n{SYSTEM}\n\n[user]\n{RULES}\n[grammar]\n{GRAMMAR}")
+    shown_prompt = build_prompt("{text}", SEED_NAMES if args.names == "running" else None)
+    (args.out / "prompt.txt").write_text(f"[system]\n{SYSTEM}\n\n[user]\n{shown_prompt}\n[grammar]\n{GRAMMAR}")
     (args.out / "grammar.gbnf").write_text(GRAMMAR)
     with serving(cfg.endpoint(args.model), args.out) as (ep, _):
         ext, raw = asyncio.run(run(ep, obs, args))

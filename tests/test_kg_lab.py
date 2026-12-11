@@ -21,3 +21,18 @@ def test_parse_failures():
 def test_prompt_keeps_json_braces():
     p = build_prompt("hello")
     assert "Text: hello" in p and '{"triples"' in p
+
+
+def test_names_block_and_default_unchanged():
+    from experiments.translation.kg_lab import RULES
+    assert build_prompt("hi") == RULES.replace("{text}", "hi")
+    p = build_prompt("hi", ["self", "cup"])
+    assert "Names already in the graph: self, cup" in p and p.index("Names already") < p.index("Text: hi")
+
+
+def test_update_registry():
+    from experiments.translation.kg_lab import update_registry
+    names = ["self", "unknown"]
+    update_registry(names, [{"s": "Cup", "r": "on", "o": "table"}, {"s": "t", "r": "at", "o": "2,3"},
+                            {"s": "self", "r": "energy", "o": 0.6}, {"s": "x", "r": "is", "o": "true"}])
+    assert names == ["self", "table", "cup", "unknown"]
