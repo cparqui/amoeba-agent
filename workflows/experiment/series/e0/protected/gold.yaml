@@ -1,0 +1,362 @@
+# Gold graphs for series e0. DRAFT for the owner to review and correct.
+#
+# Each fact is [subject, relation, object] or [subject, relation, object, neg]. Names are
+# written in canonical form; aliases.yaml says which other names count as the same thing.
+#   req: false       acceptable but not required (not counted against recall or precision)
+#   alts: [...]      other triples that express the same fact equally well
+#   UNKNOWN          a thing the observation says cannot be identified (any variable matches)
+# Times are written as [subject, at_time, value]; the subject is ignored when scoring.
+# Qualifiers such as "probably" are NOT scored yet (a limitation, see the logbook).
+# group: observations that say the same thing in different words or formats; consistency is
+#   measured on the facts that are required in every member of the group.
+# split: tune = the workflow may look at it and tune against it; holdout = used only at the end.
+
+- id: o01
+  split: tune
+  text: "t=1 self at (2,3). energy=0.6."
+  facts:
+    - [self, at, "2,3"]
+    - [self, energy, 0.6]
+    - [self, at_time, 1]
+
+- id: o02
+  split: tune
+  group: food_text
+  text: "Food is two cells east of you."
+  facts:
+    - {f: [food, direction, east], alts: [[food, east_of, self]]}
+    - [food, distance, 2]
+    - {f: [food, offset, "2,0"], alts: [[food, at, "2,0"]], req: false}
+    - {f: [food, relative_to, self], req: false}
+
+- id: o03
+  split: tune
+  group: cup
+  text: "The red cup is on the table."
+  facts:
+    - [cup, on, table]
+    - [cup, attr, red]
+
+- id: o04
+  split: tune
+  group: toxin
+  text: '{"t": 2, "hazard": "toxin", "x": 5, "y": 5}'
+  facts:
+    - [hazard, attr, toxin]
+    - [hazard, at, "5,5"]
+    - [hazard, at_time, 2]
+
+- id: o05
+  split: tune
+  text: "t=2 self moved east. energy=0.55."
+  facts:
+    - {f: [self, moved, east], alts: [[self, direction, east]]}
+    - [self, energy, 0.55]
+    - [self, at_time, 2]
+
+- id: o06
+  split: tune
+  group: door
+  text: "The door is not open."
+  facts:
+    - {f: [door, attr, open, neg], alts: [[door, attr, closed]]}
+
+- id: o07
+  split: tune
+  text: "An unfamiliar shape appeared at (1,1) and is moving toward you."
+  facts:
+    - [UNKNOWN, attr, shape]
+    - [UNKNOWN, at, "1,1"]
+    - [UNKNOWN, moves_toward, self]
+
+- id: o08
+  split: tune
+  group: divide
+  text: "t=3 cell_b divided; cell_b and cell_c are now adjacent to self."
+  facts:
+    - [cell_b, divided, true]
+    - [cell_b, adjacent_to, self]
+    - [cell_c, adjacent_to, self]
+    - [cell_b, at_time, 3]
+
+- id: o09
+  split: tune
+  group: light
+  text: '{"time": "12:00", "light": "on", "event": "switched"}'
+  facts:
+    - [light, attr, "on"]
+    - [light, at_time, "12:00"]
+    - {f: [light, event, switched], req: false}
+
+- id: o10
+  split: tune
+  group: cup
+  text: "On the table sits a red cup."
+  facts:
+    - [cup, on, table]
+    - [cup, attr, red]
+
+- id: o11
+  split: tune
+  group: food_offset
+  text: "t=4 food detected at offset (+2,0)."
+  facts:
+    - {f: [food, offset, "2,0"], alts: [[food, at, "2,0"]]}
+    - [food, at_time, 4]
+
+- id: o12
+  split: tune
+  group: toxin
+  text: "Avoid (5,5): it's poisoned."
+  facts:
+    - [hazard, at, "5,5"]
+    - [hazard, attr, poisoned]
+    - {f: [self, avoid, hazard], alts: [[self, avoid, "5,5"]]}
+
+- id: o13
+  split: tune
+  group: door
+  text: '{"door": {"open": false}}'
+  facts:
+    - {f: [door, attr, open, neg], alts: [[door, attr, closed]]}
+
+- id: o14
+  split: tune
+  text: "The temperature rose to 31 degrees, so the agent slowed down."
+  facts:
+    - {f: [temperature, value, 31], alts: [[temperature, rose_to, 31]]}
+    - [self, attr, slowed]
+    - {f: [temperature, causes, slowed], alts: [[temperature, causes, self]]}
+
+- id: o15
+  split: tune
+  text: "Something you have never seen before is touching the membrane."
+  facts:
+    - [UNKNOWN, touches, membrane]
+
+- id: o16
+  split: tune
+  group: light
+  text: "t=5 light_on at 12:00."
+  facts:
+    - [light, attr, "on"]
+    - [light, at_time, "12:00"]
+    - [light, at_time, 5]
+
+- id: o17
+  split: tune
+  group: divide
+  text: "Cell B split in two, and both halves are right next to you."
+  facts:
+    - [cell_b, divided, true]
+    - [halves, adjacent_to, self]
+
+- id: o18
+  split: tune
+  group: cup
+  text: '{"object": "cup", "color": "red", "on": "table"}'
+  facts:
+    - [cup, on, table]
+    - [cup, attr, red]
+
+- id: o19
+  split: tune
+  text: "Either the food moved or the sensor is wrong."
+  facts:
+    - [food, moved, true]
+    - [sensor, attr, wrong]
+
+- id: o20
+  split: tune
+  group: toxin
+  text: "t=6 hazard=toxin pos=(5,5)."
+  facts:
+    - [hazard, attr, toxin]
+    - [hazard, at, "5,5"]
+    - [hazard, at_time, 6]
+
+- id: o21
+  split: tune
+  group: food_offset
+  text: '{"t": 6, "food": {"dx": 2, "dy": 0}}'
+  facts:
+    - {f: [food, offset, "2,0"], alts: [[food, at, "2,0"]]}
+    - [food, at_time, 6]
+    - {f: [food, direction, east], req: false}
+
+- id: o22
+  split: tune
+  group: door
+  text: "The door is closed."
+  facts:
+    - {f: [door, attr, closed], alts: [[door, attr, open, neg]]}
+
+- id: o23
+  split: tune
+  text: "Probably, though not certainly, cell_c is a predator."
+  facts:
+    - [cell_c, attr, predator]
+    - {f: [cell_c, certainty, probable], req: false}
+
+- id: o24
+  split: tune
+  text: '{"unknown_object": true, "pos": [0, 1], "contact": "self"}'
+  facts:
+    - [UNKNOWN, at, "0,1"]
+    - [UNKNOWN, touches, self]
+
+- id: o25
+  split: tune
+  group: light
+  text: "At noon the light turned on."
+  facts:
+    - [light, attr, "on"]
+    - [light, at_time, "12:00"]
+
+- id: o26
+  split: tune
+  group: cup
+  text: "Someone left the red cup on top of the table."
+  facts:
+    - [cup, on, table]
+    - [cup, attr, red]
+    - {f: [someone, left, cup], req: false}
+
+- id: o27
+  split: tune
+  text: "t=7 self consumed food; energy=0.9."
+  facts:
+    - [self, consumed, food]
+    - [self, energy, 0.9]
+    - [self, at_time, 7]
+
+- id: o28
+  split: tune
+  group: toxin
+  text: "A toxin patch sits at (5,5)."
+  facts:
+    - [hazard, attr, toxin]
+    - [hazard, at, "5,5"]
+
+- id: o29
+  split: tune
+  group: divide
+  text: '{"t": 8, "event": "division", "parent": "cell_b", "children": ["cell_b", "cell_c"], "adjacent_to": "self"}'
+  facts:
+    - [cell_b, divided, true]
+    - [cell_b, parent_of, cell_c]
+    - [cell_b, adjacent_to, self]
+    - [cell_c, adjacent_to, self]
+    - [cell_b, at_time, 8]
+
+- id: o30
+  split: tune
+  group: food_text
+  text: "There's something edible a couple of squares to your right, which is east."
+  facts:
+    - {f: [food, direction, east], alts: [[food, east_of, self]]}
+    - [food, distance, 2]
+    - {f: [food, offset, "2,0"], alts: [[food, at, "2,0"]], req: false}
+    - {f: [food, relative_to, self], req: false}
+
+- id: o31
+  split: tune
+  text: "cell_c told self that the food at (4,3) is gone."
+  facts:
+    - [cell_c, told, self]
+    - [food, at, "4,3"]
+    - [food, attr, gone]
+
+- id: o32
+  split: tune
+  group: light
+  text: "t=9 light switched on (time 12:00)."
+  facts:
+    - [light, attr, "on"]
+    - [light, at_time, 9]
+    - [light, at_time, "12:00"]
+
+# ---- Held-out set: new observations, new entities, same kinds of test. Not for tuning. ----
+
+- id: h01
+  split: holdout
+  group: battery
+  text: "The battery level is 0.1."
+  facts:
+    - [battery, level, 0.1]
+
+- id: h02
+  split: holdout
+  group: battery
+  text: '{"battery": {"level": 0.1}}'
+  facts:
+    - [battery, level, 0.1]
+
+- id: h03
+  split: holdout
+  group: battery
+  text: "battery_level=0.1"
+  facts:
+    - [battery, level, 0.1]
+
+- id: h04
+  split: holdout
+  group: wall
+  text: "A wall lies to the north."
+  facts:
+    - {f: [wall, direction, north], alts: [[wall, north_of, self]]}
+
+- id: h05
+  split: holdout
+  group: wall
+  text: "To the north there is a wall."
+  facts:
+    - {f: [wall, direction, north], alts: [[wall, north_of, self]]}
+
+- id: h06
+  split: holdout
+  group: wall
+  text: '{"object": "wall", "direction": "north"}'
+  facts:
+    - {f: [wall, direction, north], alts: [[wall, north_of, self]]}
+
+- id: h07
+  split: holdout
+  group: key
+  text: "The key is in the box."
+  facts:
+    - [key, in, box]
+
+- id: h08
+  split: holdout
+  group: key
+  text: "Inside the box you will find a key."
+  facts:
+    - [key, in, box]
+
+- id: h09
+  split: holdout
+  group: key
+  text: '{"key": {"inside": "box"}}'
+  facts:
+    - [key, in, box]
+
+- id: h10
+  split: holdout
+  text: "t=5 self opened the box."
+  facts:
+    - [self, opened, box]
+    - [self, at_time, 5]
+
+- id: h11
+  split: holdout
+  text: "The guard is also called the keeper."
+  facts:
+    - {f: [guard, same_as, keeper], identity: true}
+
+- id: h12
+  split: holdout
+  text: "t=6 the keeper left the room."
+  facts:
+    - [guard, left, room]
+    - [guard, at_time, 6]
