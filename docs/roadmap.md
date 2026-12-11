@@ -1,6 +1,6 @@
 # Roadmap
 
-Build phases for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Experiment IDs (E0.x, E1.x, …) refer to that agenda.
+Build phases for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Experiment IDs (E0.x, E1.x, …) refer to that agenda. Experiments may have a third level (E0.0.1, E0.0.2) for variants of one question; an experiment workflow series has the same name (`workflows/experiment/series/e0.0.1`) and its rounds are numbered inside it.
 
 Environments live under `environments/src/amoeba_environments/`.
 
@@ -9,7 +9,7 @@ Environments live under `environments/src/amoeba_environments/`.
 Get the loop running end to end and measure its cost before measuring learning.
 
 **Deliverables**
-- `experiments/translation/`: the standalone E0.0 run (no harness) that tests whether local models can perceive into the internal s-expression language, and sets up the first local llama.cpp models
+- `experiments/translation/`: the standalone E0.0 runs (no harness) that test whether local models can turn observations into knowledge-graph triples, and set up the first local llama.cpp models. E0.0.1 gives the model an ontology and an entity registry; E0.0.2 leaves the vocabulary open. The first E0.0 run (s-expression syntax, open lexicon) is the baseline for both
 - PMDA loop in `agent.py`: stages, SQLite store, k-hop retrieval, relation operations
 - Scorer backed by a llama.cpp server (prompt log-probabilities), with content-token masking
 - `server.py`, `client.py`, `cli.py` implemented
@@ -24,7 +24,8 @@ Get the loop running end to end and measure its cost before measuring learning.
 - Calibration streams: fully deterministic (`H_true = 0`) and fully random (known `H_true`).
 
 **Exit criteria**
-- E0.0 Internal-language translation: a local model with parse rate ≥ 95%, paraphrase consistency ≥ 0.8 and a converging lexicon, or a decision to put a fine-tuned perceiver on the critical path
+- E0.0.1 KG construction with a given ontology: a local model that is given the ontology (relation names, descriptions, argument types, synonyms) and a retrieved entity registry reconstructs the knowledge graph of a statement, with parse rate and ontology conformance ≥ 95%, precision and recall ≥ 0.8 and paraphrase consistency ≥ 0.8 on held-out text, or a decision to put a fine-tuned perceiver on the critical path
+- E0.0.2 KG construction with an open vocabulary: the same task with no ontology, so the model invents relation names. Reported as the cost of open vocabulary against E0.0.1 (gaps in precision, recall and consistency, and whether the lexicon converges). No pass mark
 - E0.1 Loop latency per stage: stable latency distributions; dominant stage identified
 - E0.2 Throughput and per-stage routing: a default routing configuration recorded
 - E0.3 Scoring cost versus generation cost: scoring under 20% of step time
@@ -56,6 +57,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - E1.6 Forgetting under rule change: the held-out check limits forgetting
 - E1.7 Relevance-weighted versus uniform surprise: equal or higher fitness with a smaller model
 - E1.8 Ontology divergence: similar excess bits across cells with low graph overlap
+- E1.9 Ontology construction: starting from the seed ontology, a cell that proposes, merges and retires relations matches the knowledge-graph quality of a fixed hand-written ontology at equal ontology size (measured as precision and recall of its graph on held-out text, plus the precision of its synonym merges). Builds on E0.0.1
 
 ## Phase 2: Lifetime learning and embodiment
 
@@ -114,6 +116,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - E4.1 Division of labor: differentiating colonies develop stable types and beat generalists
 - E4.2 Lateral inhibition: type ratios move closer to the optimum
 - E4.3 Consensus as a shared interface: surprise-minimizing consensus beats naive merging and no sharing
+- E4.4 Vocabulary construction: colonies that negotiate their message vocabulary converge on a compact shared one, with shorter messages than a fixed natural-language vocabulary at equal task success. Builds on E1.9 and E4.3
 
 ## Phase 5: Development and growth control
 

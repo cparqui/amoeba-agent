@@ -1,0 +1,7 @@
+root ::= "{\"triples\": [" ws (triple (", " triple){0,11})? "]}"
+triple ::= "{\"s\": " str ", \"r\": " str ", \"o\": " val ", \"neg\": " bool "}" ws
+val ::= str | num
+str ::= "\"" [a-z0-9_.,:()+-]{1,40} "\""
+num ::= "-"? [0-9]+ ("." [0-9]+)?
+bool ::= "true" | "false"
+ws ::= [ \n]*

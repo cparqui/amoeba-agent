@@ -238,3 +238,6 @@ workflows/experiment/series/*/state.json
 workflows/experiment/series/*/driver.log
 workflows/experiment/series/*/PAUSE
 workflows/experiment/series/*/STOP
+
+# Fetched benchmark data (licensed separately; see experiments/ontology/fetch.py)
+/data/

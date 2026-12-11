@@ -1,0 +1,20 @@
+{
+  "name": "r06-examples-no-time-no-is-gemma3-1b",
+  "hypothesis": "Round 5 (--neg code) removed all spurious negation (precision 0.375, recall 0.373, consistency 0.150), but 11 of 50 wrong tune triples are at_time triples on English text and 24/80 triples use 'is' (cup group: (cup, is, on) + (cup, at_time, table)). Both habits are copied from the examples (3 of 4 have at_time, 3 of 4 use 'is'). With --examples formats2 (rule 3: at_time only if the text gives a time; Example 1 without a time; Example 2 'The lamp is not on the shelf' -> (lamp, on, shelf); Examples 3-4 unchanged), English sentences stop getting at_time and the cup group recovers: consistency >= 0.20, recall >= 0.40, precision >= 0.36. Everything else as round 5.",
+  "run_cmd": [
+    "uv", "run", "python", "-m", "experiments.translation.kg_lab",
+    "--config", "/media/nfs/projects/amoeba-agent/experiments/translation/config.yaml",
+    "--gold", "workflows/experiment/series/e0/protected/gold.yaml",
+    "--model", "gemma3-1b",
+    "--decoding", "constrained",
+    "--temperature", "0",
+    "--seed", "1234",
+    "--repeats", "1",
+    "--max-tokens", "400",
+    "--names", "none",
+    "--examples", "formats2",
+    "--neg", "code",
+    "--out", "/media/nfs/projects/amoeba-agent/.claude/worktrees/prompt-lab/workflows/experiment/series/e0/rounds/06"
+  ],
+  "timeout_s": 1800
+}

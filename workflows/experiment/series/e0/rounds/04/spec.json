@@ -1,0 +1,20 @@
+{
+  "name": "r04-optional-neg-gemma3-1b",
+  "hypothesis": "In round 3, 39 of 97 tune triples had neg=true and none matched; removing every neg flag from round 3's own output lifts precision 0.217->0.412 and recall 0.267->0.507. The grammar forces a boolean on every triple, and the only neg=true examples pair it with a placeholder object \"true\". Making neg optional in the grammar (only ', \"neg\": true' may appear), saying it applies only to not/no/never, and rewriting the two negated examples with real objects (lamp is broken, gate is locked) cuts spurious negations to <= 8 and raises precision to >= 0.33, recall to >= 0.40 and consistency to >= 0.13. Everything else as round 3 (--names none --examples formats).",
+  "run_cmd": [
+    "uv", "run", "python", "-m", "experiments.translation.kg_lab",
+    "--config", "/media/nfs/projects/amoeba-agent/experiments/translation/config.yaml",
+    "--gold", "workflows/experiment/series/e0/protected/gold.yaml",
+    "--model", "gemma3-1b",
+    "--decoding", "constrained",
+    "--temperature", "0",
+    "--seed", "1234",
+    "--repeats", "1",
+    "--max-tokens", "400",
+    "--names", "none",
+    "--examples", "formats",
+    "--neg", "optional",
+    "--out", "/media/nfs/projects/amoeba-agent/.claude/worktrees/prompt-lab/workflows/experiment/series/e0/rounds/04"
+  ],
+  "timeout_s": 1800
+}
