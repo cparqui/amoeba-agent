@@ -1,6 +1,6 @@
 # Roadmap
 
-Build phases for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Experiment IDs (E0.x, E1.x, …) refer to that agenda. Experiments may have a third level (E0.0.1, E0.0.2) for variants of one question; an experiment workflow series has the same name (`workflows/experiment/series/e0.0.1`) and its rounds are numbered inside it.
+Build phases for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Experiment IDs (E0.x, E1.x, …) refer to that agenda. Experiments may have a third level (E0.0.1, E0.0.2) for variants of one question; the experiment workflow, its series (one per experiment, named the same), gold data, scorers and logbooks live in the separate `amoeba-lab` repository (https://github.com/cparqui/amoeba-lab), which depends on this one for the model backends in `experiments/translation/`.
 
 Environments live under `environments/src/amoeba_environments/`.
 
