@@ -1,5 +1,0 @@
-root ::= "{\"triples\": [" ws (triple (", " triple){0,11})? "]}"
-triple ::= "{\"s\": " str ", \"r\": " rel ", \"o\": " str "}" ws
-rel ::= "\"voice\"" | "\"city\"" | "\"nationality\"" | "\"firstAired\"" | "\"distributor\"" | "\"award\"" | "\"lastAired\"" | "\"keyPerson\"" | "\"foundedBy\"" | "\"creator\"" | "\"starring\"" | "\"series\"" | "\"firstAppearanceInFilm\"" | "\"fullName\"" | "\"child\"" | "\"alternativeName\"" | "\"birthPlace\"" | "\"broadcastedBy\""
-str ::= "\"" [^"\\\n]{1,60} "\""
-ws ::= [ \n]*
