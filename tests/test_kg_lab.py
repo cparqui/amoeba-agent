@@ -18,6 +18,52 @@ def test_parse_failures():
     assert parse_triples('{"triples": [{"s": "a"}, 3]}') == []
 
 
+def test_code_neg_grammar_and_prompt():
+    from experiments.translation.kg_lab import GRAMMAR_CODE
+    assert "neg" not in GRAMMAR_CODE and "bool" not in GRAMMAR_CODE
+    p = build_prompt("hi", examples="formats", neg="code")
+    assert '"neg"' not in p
+    assert "Never put not, no or never" in p and "Text: hi" in p
+
+
+def _t(s, r, o):
+    return {"s": s, "r": r, "o": o}
+
+
+def test_add_negation_english():
+    from experiments.translation.kg_lab import add_negation
+    out, added = add_negation("The door is not open.", [_t("door", "is", "open"), _t("door", "color", "red")])
+    assert out[0].get("neg") is True and "neg" not in out[1] and len(added) == 1
+    out, _ = add_negation("It is NOT the cup.", [_t("it", "is", "cup")])
+    assert out[0]["neg"] is True
+
+
+def test_add_negation_unmatched_and_substrings():
+    from experiments.translation.kg_lab import add_negation
+    out, added = add_negation("It is not certainly a cup. Nothing, know.", [_t("it", "is", "cup")])
+    assert added == [] and "neg" not in out[0]
+    out, added = add_negation("self is unknown", [_t("self", "is", "unknown")])
+    assert added == []
+
+
+def test_add_negation_json():
+    from experiments.translation.kg_lab import add_negation
+    text = '{"t": 3, "door": {"open": false}, "lamp": true}'
+    out, added = add_negation(text, [_t("door", "open", "false"), _t("lamp", "is", "on")])
+    assert out[0] == {"s": "door", "r": "is", "o": "open", "neg": True}
+    assert "neg" not in out[1] and len(added) == 1
+    out, _ = add_negation(text, [_t("door", "is", "open")])
+    assert out[0]["neg"] is True
+
+
+def test_add_negation_prefix_and_no_mutation():
+    from experiments.translation.kg_lab import add_negation
+    src = [_t("door", "not_open", "true"), _t("a", "is", "no_light")]
+    out, added = add_negation("plain text", src)
+    assert out[0]["r"] == "open" and out[0]["neg"] and out[1]["o"] == "light" and out[1]["neg"]
+    assert src[0]["r"] == "not_open" and len(added) == 2
+
+
 def test_prompt_keeps_json_braces():
     p = build_prompt("hello")
     assert "Text: hello" in p and '{"triples"' in p
