@@ -54,6 +54,16 @@ Text: {text}
 """
 
 
+FORMAT_EXAMPLES = """Example 3
+Text: t=4 rover at (7,1). fuel=0.3.
+{"triples": [{"s": "rover", "r": "at", "o": "7,1", "neg": false}, {"s": "rover", "r": "fuel", "o": 0.3, "neg": false}, {"s": "rover", "r": "at_time", "o": 4, "neg": false}]}
+
+Example 4
+Text: {"t": 3, "beacon": "active", "x": 8, "y": 1, "gate": {"locked": false}}
+{"triples": [{"s": "beacon", "r": "is", "o": "active", "neg": false}, {"s": "beacon", "r": "at", "o": "8,1", "neg": false}, {"s": "beacon", "r": "at_time", "o": 3, "neg": false}, {"s": "gate", "r": "locked", "o": "true", "neg": true}]}
+
+"""
+
 NAMES_BLOCK = """Names already in the graph: {names}
 If the text refers to one of these things, use exactly that name. If it calls a listed thing by a new name, use the listed name and add (new_name, same_as, listed_name).
 
@@ -63,11 +73,10 @@ SEED_NAMES = ["self", "unknown"]
 MAX_NAMES = 30
 
 
-def build_prompt(text: str, names: list[str] | None = None) -> str:
-    if not names:
-        return RULES.replace("{text}", text)
-    block = NAMES_BLOCK.replace("{names}", ", ".join(names))
-    return RULES.replace("Text: {text}", block + "Text: " + text)
+def build_prompt(text: str, names: list[str] | None = None, examples: str = "base") -> str:
+    rules = RULES.replace("Text: {text}", FORMAT_EXAMPLES + "Text: {text}") if examples == "formats" else RULES
+    block = NAMES_BLOCK.replace("{names}", ", ".join(names)) if names else ""
+    return rules.replace("Text: {text}", block + "Text: " + text)
 
 
 _VALUE = re.compile(r"^-?[\d.,()\s]+$")
@@ -126,7 +135,7 @@ async def run(ep, obs, args) -> tuple[list[dict], list[dict]]:
             shown = list(registry) if args.names == "running" else None
             for r in range(args.repeats):
                 c = await client.complete(
-                    SYSTEM, build_prompt(o["text"], shown),
+                    SYSTEM, build_prompt(o["text"], shown, args.examples),
                     grammar=GRAMMAR if args.decoding == "constrained" else None,
                     temperature=args.temperature, max_tokens=args.max_tokens, seed=args.seed + r,
                 )
@@ -134,7 +143,7 @@ async def run(ep, obs, args) -> tuple[list[dict], list[dict]]:
                 if shown is not None and r == 0 and triples:
                     update_registry(registry, triples)
                 ext.append({"obs_id": o["id"], "repeat": r, "ok": triples is not None, "triples": triples or []})
-                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": "r02-names-running" if shown is not None else "r01-json-rules",
+                raw.append({"obs_id": o["id"], "repeat": r, "split": o["split"], "prompt_variant": ("r02-names-running" if shown is not None else "r01-json-rules") + ("+formats" if args.examples == "formats" else ""),
                             "names_shown": shown,
                             "raw": c.text, "latency_s": c.latency_s,
                             "prompt_tokens": c.prompt_tokens, "completion_tokens": c.completion_tokens})
@@ -154,6 +163,7 @@ def main() -> None:
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--max-tokens", type=int, default=400)
     ap.add_argument("--names", choices=["none", "running"], default="none")
+    ap.add_argument("--examples", choices=["base", "formats"], default="base")
     ap.add_argument("--limit", type=int, default=None, help="only the first N observations (smoke test)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -161,7 +171,7 @@ def main() -> None:
     cfg = Config.load(args.config)
     obs = load_observations(args.gold)[: args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
-    shown_prompt = build_prompt("{text}", SEED_NAMES if args.names == "running" else None)
+    shown_prompt = build_prompt("{text}", SEED_NAMES if args.names == "running" else None, args.examples)
     (args.out / "prompt.txt").write_text(f"[system]\n{SYSTEM}\n\n[user]\n{shown_prompt}\n[grammar]\n{GRAMMAR}")
     (args.out / "grammar.gbnf").write_text(GRAMMAR)
     with serving(cfg.endpoint(args.model), args.out) as (ep, _):

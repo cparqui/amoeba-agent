@@ -30,6 +30,18 @@ def test_names_block_and_default_unchanged():
     assert "Names already in the graph: self, cup" in p and p.index("Names already") < p.index("Text: hi")
 
 
+def test_formats_examples_only_added_on_request():
+    from experiments.translation.kg_lab import FORMAT_EXAMPLES, RULES
+    assert build_prompt("hi", None, "base") == build_prompt("hi")
+    p = build_prompt("t=1 a at (2,3)", None, "formats")
+    assert "Example 3" in p and "Example 4" in p and p.endswith("Text: t=1 a at (2,3)\n")
+    assert p.index("Example 2") < p.index("Example 3") < p.index("Example 4") < p.rindex("Text:")
+    assert p.startswith(RULES.split("Example 1")[0]) and "{text}" not in p
+    for line in FORMAT_EXAMPLES.splitlines():
+        if line.startswith('{"triples"'):
+            assert parse_triples(line)
+
+
 def test_update_registry():
     from experiments.translation.kg_lab import update_registry
     names = ["self", "unknown"]
