@@ -1,0 +1,86 @@
+# Which names count as the same thing when scoring. DRAFT for the owner to review.
+# Matching ignores case, articles (the/a/an) and separators (space, hyphen, underscore all
+# become "_"). Being lenient here makes precision look better, so keep these lists tight.
+
+# Things. The first name is the canonical one. A name not listed here is "junk" (an unknown
+# node) for the compactness metric. Variables (starting with "?") are UNKNOWN.
+entities:
+  self: [self, you, agent, me, i, the_agent, the_cell]
+  food: [food, edible, something_edible, food_item, food_source]
+  hazard: [hazard, toxin, toxin_patch, poison, patch, poisoned, danger, "5,5"]
+  cup: [cup, red_cup, the_cup, mug]
+  table: [table]
+  door: [door]
+  light: [light, lamp, light_on]
+  cell_b: [cell_b, cellb, cell_b_parent]
+  cell_c: [cell_c, cellc]
+  halves: [halves, two_halves, both_halves, parts, daughter_cells, children]
+  membrane: [membrane]
+  sensor: [sensor]
+  temperature: [temperature, temp]
+  slowed: [slowed, slowed_down, slowing, slow]
+  someone: [someone, somebody, person]
+  battery: [battery, battery_level]
+  wall: [wall, barrier, obstacle]
+  key: [key]
+  box: [box]
+  guard: [guard, keeper]
+  room: [room]
+
+# Things that are values, not nodes (they do not count as entities for compactness).
+values:
+  "12:00": [noon, "12", midday, "12.00", "12:00:00"]
+  east: [east, right, eastward]
+  north: [north, up, northward]
+  red: [red]
+  toxin: [toxin_kind]
+
+# Relation names that mean the same thing. Subject-insensitive classes ignore the subject.
+relations:
+  at: [at, located_at, at_location, at_position, position, pos, location, is_at, located]
+  at_time: [at_time, time, t, when, timestamp, occurred_at, happened_at, at_t]
+  energy: [energy, has_energy, energy_level]
+  "on": ["on", is_on, sits_on, on_top_of, atop, resting_on, located_on, placed_on, left_on]
+  in: ["in", inside, is_in, contained_in, in_box]
+  attr: [attr, is, has_property, property, has_attribute, attribute, has, state, status, color,
+         colour, has_color, has_colour, type, kind, is_a, hazard_type, has_state, shape]
+  direction: [direction, dir, heading, bearing, is_east, to_the]
+  east_of: [east_of, to_the_east_of]
+  north_of: [north_of, to_the_north_of]
+  distance: [distance, dist, cells_away, squares_away, dx, away]
+  offset: [offset, at_offset, relative_position, relative_offset]
+  relative_to: [relative_to, relative_position, from]
+  moved: [moved, moves, move, moved_to, moved_towards, moving]
+  moves_toward: [moves_toward, moving_toward, approaches, toward, towards, moves_towards, heading_to]
+  touches: [touches, touching, contact, in_contact_with, contacts, touched, contacting]
+  adjacent_to: [adjacent_to, adjacent, next_to, beside, neighbor_of, adjoins]
+  divided: [divided, divides, split, split_into, divided_into, division]
+  parent_of: [parent_of, parent, has_child, divided_into_child]
+  consumed: [consumed, ate, eats, consumes, eaten]
+  avoid: [avoid, should_avoid, avoids, avoid_location]
+  causes: [causes, because_of, led_to, leads_to, reason, results_in]
+  told: [told, reported, informed, says, said, communicated, tells]
+  left: [left, leaves, departed, exited]
+  opened: [opened, opens, open_action]
+  level: [level, battery_level, charge, has_level]
+  rose_to: [rose_to, rose, increased_to, risen_to]
+  value: [value, is_value, equals, has_value, degrees]
+  certainty: [certainty, confidence, probability, conf]
+  event: [event, happened, action]
+
+# Written one way, read the other way round: (a, caused_by, b) means (b, causes, a).
+inverse:
+  caused_by: causes
+  child_of: parent_of
+
+# Objects of these relation classes are values, not entities (they are not graph nodes).
+value_relations: [attr, level, value, direction, certainty, event, energy, at_time, distance, offset, rose_to]
+
+# Symmetric relations: (a, r, b) equals (b, r, a).
+symmetric: [adjacent_to, touches]
+
+# Classes whose subject is ignored when matching a fact.
+subject_insensitive: [at_time]
+
+# Relations that state two names are one thing. Handled by the identity metrics only.
+identity: [same_as, is_same_as, identical_to, alias_of, equivalent_to, also_called, aka, equals_entity]

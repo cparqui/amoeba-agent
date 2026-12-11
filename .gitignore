@@ -232,3 +232,9 @@ cells/
 # Experiment runs and local configs
 runs/
 experiments/**/config.yaml
+
+# Experiment workflow state
+workflows/experiment/series/*/state.json
+workflows/experiment/series/*/driver.log
+workflows/experiment/series/*/PAUSE
+workflows/experiment/series/*/STOP
