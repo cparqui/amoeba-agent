@@ -1,0 +1,44 @@
+{"obs_id": "o01", "repeat": 0, "ok": true, "triples": [{"s": "t", "r": "is", "o": "self"}, {"s": "t", "r": "at", "o": "2,3"}, {"s": "t", "r": "at_time", "o": 1}, {"s": "energy", "r": "is", "o": 0.6}]}
+{"obs_id": "o02", "repeat": 0, "ok": true, "triples": [{"s": "food", "r": "is", "o": "two_cells", "neg": true}]}
+{"obs_id": "o03", "repeat": 0, "ok": true, "triples": [{"s": "cup", "r": "is", "o": "on", "neg": true}, {"s": "cup", "r": "at_time", "o": "table"}]}
+{"obs_id": "o04", "repeat": 0, "ok": true, "triples": [{"s": "t", "r": "is", "o": "2"}, {"s": "hazard", "r": "is", "o": "toxin"}, {"s": "hazard", "r": "x", "o": 5}]}
+{"obs_id": "o05", "repeat": 0, "ok": true, "triples": [{"s": "self", "r": "moved", "o": "east"}, {"s": "self", "r": "at_time", "o": 2}, {"s": "self", "r": "energy", "o": 0.55}]}
+{"obs_id": "o06", "repeat": 0, "ok": true, "triples": [{"s": "door", "r": "is", "o": "open", "neg": true}]}
+{"obs_id": "o07", "repeat": 0, "ok": true, "triples": [{"s": "shape", "r": "appeared", "o": "1,1"}, {"s": "shape", "r": "at_time", "o": "1"}, {"s": "shape", "r": "moving", "o": "toward", "neg": true}, {"s": "shape", "r": "is", "o": "unknown"}]}
+{"obs_id": "o08", "repeat": 0, "ok": true, "triples": [{"s": "cell_b", "r": "divided", "o": "now"}, {"s": "cell_b", "r": "adjacent_to", "o": "self"}, {"s": "cell_b", "r": "cell_c", "o": "adjacent_to"}]}
+{"obs_id": "o09", "repeat": 0, "ok": true, "triples": [{"s": "time", "r": "is", "o": "on"}, {"s": "light", "r": "is", "o": "on"}, {"s": "event", "r": "is", "o": "switched"}]}
+{"obs_id": "o10", "repeat": 0, "ok": true, "triples": [{"s": "table", "r": "is", "o": "sitting"}, {"s": "cup", "r": "is", "o": "red"}, {"s": "cup", "r": "at_time", "o": "on", "neg": true}]}
+{"obs_id": "o11", "repeat": 0, "ok": true, "triples": [{"s": "food", "r": "detected", "o": "at_time", "neg": true}, {"s": "food", "r": "at", "o": "offset", "neg": true}, {"s": "food", "r": "at_time", "o": 4}]}
+{"obs_id": "o12", "repeat": 0, "ok": true, "triples": [{"s": "poisoned", "r": "is", "o": "true"}, {"s": "it", "r": "is", "o": "5"}, {"s": "poisoned", "r": "neg", "o": "true"}]}
+{"obs_id": "o13", "repeat": 0, "ok": true, "triples": [{"s": "door", "r": "is", "o": "open", "neg": true}]}
+{"obs_id": "o14", "repeat": 0, "ok": true, "triples": [{"s": "temperature", "r": "rose", "o": "31"}, {"s": "agent", "r": "slowed", "o": "down"}, {"s": "temperature", "r": "at_time", "o": 31}]}
+{"obs_id": "o15", "repeat": 0, "ok": true, "triples": [{"s": "something", "r": "is", "o": "touching"}, {"s": "membrane", "r": "is", "o": "touching"}, {"s": "something", "r": "unknown", "o": "never_seen"}]}
+{"obs_id": "o16", "repeat": 0, "ok": true, "triples": [{"s": "light", "r": "is", "o": "on"}, {"s": "light", "r": "at_time", "o": 12, "neg": true}, {"s": "light", "r": "at_time", "o": 12}]}
+{"obs_id": "o17", "repeat": 0, "ok": true, "triples": [{"s": "cell", "r": "split", "o": "in", "neg": true}, {"s": "cell", "r": "two", "o": "right_next_to", "neg": true}, {"s": "cell", "r": "half", "o": "right_next_to", "neg": true}, {"s": "cell", "r": "is", "o": "right_next_to", "neg": true}, {"s": "cell", "r": "is", "o": "you"}]}
+{"obs_id": "o18", "repeat": 0, "ok": true, "triples": [{"s": "cup", "r": "is", "o": "color", "neg": true}, {"s": "cup", "r": "on", "o": "table", "neg": true}]}
+{"obs_id": "o19", "repeat": 0, "ok": true, "triples": [{"s": "food", "r": "moved", "o": "or"}, {"s": "sensor", "r": "is", "o": "wrong"}, {"s": "food", "r": "same_as", "o": "sensor"}]}
+{"obs_id": "o20", "repeat": 0, "ok": true, "triples": [{"s": "hazard", "r": "is", "o": "toxin"}, {"s": "hazard", "r": "pos", "o": "5,5"}, {"s": "hazard", "r": "at_time", "o": 6}]}
+{"obs_id": "o21", "repeat": 0, "ok": true, "triples": [{"s": "t", "r": "is", "o": "6"}, {"s": "food", "r": "is", "o": "unknown"}]}
+{"obs_id": "o22", "repeat": 0, "ok": true, "triples": [{"s": "door", "r": "is", "o": "closed", "neg": true}]}
+{"obs_id": "o23", "repeat": 0, "ok": true, "triples": [{"s": "cell_c", "r": "is", "o": "predator", "neg": true}]}
+{"obs_id": "o24", "repeat": 0, "ok": true, "triples": [{"s": "unknown_object", "r": "is", "o": "true"}, {"s": "unknown_object", "r": "pos", "o": "0,1"}, {"s": "unknown_object", "r": "contact", "o": "self"}]}
+{"obs_id": "o25", "repeat": 0, "ok": true, "triples": [{"s": "light", "r": "turned", "o": "noon"}, {"s": "light", "r": "at_time", "o": "noon"}, {"s": "light", "r": "color", "o": "on"}]}
+{"obs_id": "o26", "repeat": 0, "ok": true, "triples": [{"s": "cup", "r": "left", "o": "on", "neg": true}, {"s": "cup", "r": "at_time", "o": "top", "neg": true}, {"s": "cup", "r": "on", "o": "table"}]}
+{"obs_id": "o27", "repeat": 0, "ok": true, "triples": [{"s": "t", "r": "consumed", "o": "food"}, {"s": "t", "r": "self", "o": "self"}, {"s": "t", "r": "energy", "o": "0.9"}]}
+{"obs_id": "o28", "repeat": 0, "ok": true, "triples": [{"s": "toxin", "r": "patch", "o": "sits", "neg": true}, {"s": "toxin", "r": "at_time", "o": 5}, {"s": "toxin", "r": "at_time", "o": 5}]}
+{"obs_id": "o29", "repeat": 0, "ok": true, "triples": [{"s": "event", "r": "division", "o": "t"}, {"s": "event", "r": "parent", "o": "cell_b", "neg": true}, {"s": "event", "r": "children", "o": "cell_b", "neg": true}, {"s": "event", "r": "children", "o": "cell_c", "neg": true}, {"s": "adjacent_to", "r": "self", "o": "event"}]}
+{"obs_id": "o30", "repeat": 0, "ok": true, "triples": [{"s": "something", "r": "is", "o": "edible"}, {"s": "something", "r": "at_time", "o": "now"}, {"s": "something", "r": "right", "o": "couple_of", "neg": true}, {"s": "something", "r": "east", "o": "direction"}, {"s": "east", "r": "is", "o": "direction"}]}
+{"obs_id": "o31", "repeat": 0, "ok": true, "triples": [{"s": "cell_c", "r": "told", "o": "self", "neg": true}, {"s": "cell_c", "r": "that", "o": "food", "neg": true}, {"s": "food", "r": "at", "o": "4,3"}, {"s": "food", "r": "is", "o": "gone", "neg": true}]}
+{"obs_id": "o32", "repeat": 0, "ok": true, "triples": [{"s": "light", "r": "switched", "o": "on"}, {"s": "light", "r": "at_time", "o": 12, "neg": true}, {"s": "light", "r": "at_time", "o": 9}]}
+{"obs_id": "h01", "repeat": 0, "ok": true, "triples": [{"s": "battery", "r": "level", "o": "0.1"}, {"s": "battery", "r": "is", "o": "value"}]}
+{"obs_id": "h02", "repeat": 0, "ok": true, "triples": [{"s": "battery", "r": "is", "o": "level", "neg": true}]}
+{"obs_id": "h03", "repeat": 0, "ok": true, "triples": [{"s": "battery_level", "r": "is", "o": "0.1"}, {"s": "battery_level", "r": "at_time", "o": "unknown"}]}
+{"obs_id": "h04", "repeat": 0, "ok": true, "triples": [{"s": "wall", "r": "is", "o": "north"}, {"s": "wall", "r": "at_time", "o": "present"}, {"s": "wall", "r": "location", "o": "north"}]}
+{"obs_id": "h05", "repeat": 0, "ok": true, "triples": [{"s": "wall", "r": "is", "o": "north"}, {"s": "wall", "r": "at_time", "o": "present"}, {"s": "wall", "r": "at_time", "o": "present"}]}
+{"obs_id": "h06", "repeat": 0, "ok": true, "triples": [{"s": "object", "r": "is", "o": "wall"}, {"s": "direction", "r": "is", "o": "north"}]}
+{"obs_id": "h07", "repeat": 0, "ok": true, "triples": [{"s": "key", "r": "is", "o": "in", "neg": true}, {"s": "key", "r": "at_time", "o": "box"}]}
+{"obs_id": "h08", "repeat": 0, "ok": true, "triples": [{"s": "box", "r": "is", "o": "inside"}, {"s": "key", "r": "is", "o": "found"}, {"s": "key", "r": "at_time", "o": "present"}]}
+{"obs_id": "h09", "repeat": 0, "ok": true, "triples": [{"s": "key", "r": "is", "o": "inside", "neg": true}, {"s": "key", "r": "at_time", "o": "box", "neg": true}]}
+{"obs_id": "h10", "repeat": 0, "ok": true, "triples": [{"s": "self", "r": "opened", "o": "box"}, {"s": "t", "r": "event_or_subject", "o": "5"}]}
+{"obs_id": "h11", "repeat": 0, "ok": true, "triples": [{"s": "guard", "r": "is", "o": "called", "neg": true}, {"s": "guard", "r": "same_as", "o": "keeper"}]}
+{"obs_id": "h12", "repeat": 0, "ok": true, "triples": [{"s": "keeper", "r": "left", "o": "room"}, {"s": "keeper", "r": "at_time", "o": 6}, {"s": "keeper", "r": "at_time", "o": 6}]}
