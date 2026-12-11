@@ -1,0 +1,34 @@
+[system]
+You turn sentences into knowledge-graph triples using a fixed list of relations. Reply with JSON only.
+
+[user, for ontology ont_10_comicscharacter]
+Extract the facts stated in the sentence as triples (subject, relation, object).
+
+Allowed relations, written "name (subject type -> object type)":
+- voice (ComicsCharacter -> Voice)
+- city (ComicsCharacter -> City)
+- nationality (ComicsCharacter -> Country)
+- firstAired (Film -> Date)
+- distributor (Film -> Organisation)
+- award (Film -> Award)
+- lastAired (Film -> Date)
+- keyPerson (Organisation -> Person)
+- foundedBy (Organisation -> Person)
+- creator (ComicsCharacter -> Person)
+- starring (Film -> ComicsCharacter)
+- series (Film -> Series)
+- firstAppearanceInFilm (ComicsCharacter -> Date)
+- fullName (ComicsCharacter -> string)
+- child (ComicsCharacter -> ComicsCharacter)
+- alternativeName (ComicsCharacter -> string)
+- birthPlace (ComicsCharacter -> Place)
+- broadcastedBy (ComicsCharacter -> Organisation)
+
+Rules:
+1. "r" must be one of the allowed relation names, copied exactly.
+2. "s" and "o" are the names of things or values as written in the sentence.
+3. Only facts the sentence states. Leave out anything it does not say.
+
+Reply as {"triples": [{"s": ..., "r": ..., "o": ...}, ...]}
+
+Sentence: {text}

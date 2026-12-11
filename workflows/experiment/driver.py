@@ -65,7 +65,7 @@ def goals() -> dict:
 def load() -> dict:
     if STATE.exists():
         return json.loads(STATE.read_text())
-    return {"round": 0, "step": first_step(), "failures": 0, "usage": {}, "baseline_weekly": None,
+    return {"round": 0 if first_step() == "baseline" else 1, "step": first_step(), "failures": 0, "usage": {}, "baseline_weekly": None,
             "shortfalls": [], "calls": [], "halted": None, "protected": {}}
 
 
@@ -76,7 +76,7 @@ def save(st: dict) -> None:
 def protected_hashes() -> dict[str, str]:
     d = SERIES / "protected"
     return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(d.rglob("*")) if p.is_file()} if d.exists() else {}
+            for p in sorted(d.rglob("*")) if p.is_file() and "__pycache__" not in p.parts} if d.exists() else {}
 
 
 # --- Claude calls and usage ---------------------------------------------------------------
@@ -242,7 +242,8 @@ def run_and_score(st: dict, g: dict, rd: Path) -> None:
 def run_loop() -> None:
     st = load()
     st["halted"] = None
-    if st["protected"] and st["protected"] != protected_hashes():
+    saved = {k: v for k, v in st["protected"].items() if "__pycache__" not in k}  # older state files hashed .pyc
+    if saved and saved != protected_hashes():
         raise SystemExit("protected/ changed since the workflow started; refusing to continue")
     st["protected"] = protected_hashes()
     try:
