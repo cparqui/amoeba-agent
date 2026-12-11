@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Experiment loop driver: runs analyze/plan -> implement -> run -> score, one step at a time.
+"""Experiment workflow: baseline/plan -> implement -> run -> score, one step at a time.
 
-    python -m loop.driver run        # start or resume (state lives in loop/state.json)
-    python -m loop.driver status
-    python -m loop.driver pause      # finish the current step, then stop cleanly
-    python -m loop.driver stop       # finish the current step, then stop for good
+    python -m workflows.experiment run        # start or resume the series (default e0)
+    python -m workflows.experiment status
+    python -m workflows.experiment pause      # finish the current step, then stop cleanly
+    python -m workflows.experiment stop       # finish the current step, then stop for good
+
+A series (workflows/experiment/series/<name>/) holds one line of experiments: its goals.yaml,
+prompts that override the generic ones, protected/ scorer and gold data, rounds/ and state.
+Select it with --series. Logbook: docs/logbook/<name>.md. Experiment outputs: runs/.
 
 Claude is only called for steps that need judgment; experiments run locally and use
 none of your subscription. Every step is saved before the next begins, so `run` after
@@ -24,14 +28,26 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
-LOOP = ROOT / "loop"
-STATE = LOOP / "state.json"
-PAUSE, STOP = LOOP / "PAUSE", LOOP / "STOP"
-LOGBOOK = ROOT / "docs" / "logbook.md"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+SERIES = HERE / "series" / "e0"  # set by configure()
+STATE = PAUSE = STOP = LOGBOOK = SERIES  # set by configure()
 RUNS = ROOT.parents[2] / "runs" if ".claude" in ROOT.parts else ROOT / "runs"
 TOOLS = "Read,Grep,Glob,Edit,Write,Bash(python3 -I:*),Bash(uv run:*),Bash(git diff:*),Bash(git status:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(wc:*)"
-NEXT = {"analyze_e00": "plan", "plan": "implement", "implement": "run", "run": "plan"}
+NEXT = {"baseline": "plan", "plan": "implement", "implement": "run", "run": "plan"}
+
+
+def configure(name: str) -> None:
+    global SERIES, STATE, PAUSE, STOP, LOGBOOK
+    SERIES = HERE / "series" / name
+    if not (SERIES / "goals.yaml").exists():
+        raise SystemExit(f"no such series: {SERIES} (needs a goals.yaml)")
+    STATE, PAUSE, STOP = SERIES / "state.json", SERIES / "PAUSE", SERIES / "STOP"
+    LOGBOOK = ROOT / "docs" / "logbook" / f"{name}.md"
+
+
+def first_step() -> str:
+    return "baseline" if (SERIES / "prompts" / "baseline.md").exists() else "plan"
 
 
 class Halt(Exception):
@@ -43,13 +59,13 @@ def now() -> str:
 
 
 def goals() -> dict:
-    return yaml.safe_load((LOOP / "goals.yaml").read_text())
+    return yaml.safe_load((SERIES / "goals.yaml").read_text())
 
 
 def load() -> dict:
     if STATE.exists():
         return json.loads(STATE.read_text())
-    return {"round": 0, "step": "analyze_e00", "failures": 0, "usage": {}, "baseline_weekly": None,
+    return {"round": 0, "step": first_step(), "failures": 0, "usage": {}, "baseline_weekly": None,
             "shortfalls": [], "calls": [], "halted": None, "protected": {}}
 
 
@@ -58,7 +74,7 @@ def save(st: dict) -> None:
 
 
 def protected_hashes() -> dict[str, str]:
-    d = LOOP / "protected"
+    d = SERIES / "protected"
     return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(d.rglob("*")) if p.is_file()} if d.exists() else {}
 
@@ -140,39 +156,40 @@ def check_budget(st: dict) -> None:
 
 
 def prompt_for(name: str, st: dict) -> str:
-    text = (LOOP / "prompts" / f"{name}.md").read_text()
-    return text.format(round=st["round"], runs_dir=RUNS, round_dir=LOOP / "rounds" / f"{st['round']:02d}",
-                       logbook=LOGBOOK, goals=LOOP / "goals.yaml")
+    own = SERIES / "prompts" / f"{name}.md"
+    text = (own if own.exists() else HERE / "prompts" / f"{name}.md").read_text()
+    return text.format(round=st["round"], runs_dir=RUNS, round_dir=SERIES / "rounds" / f"{st['round']:02d}",
+                       logbook=LOGBOOK, goals=SERIES / "goals.yaml")
 
 
 def footer(st: dict, label: str) -> None:
     c = st["calls"][-1]
     with LOGBOOK.open("a") as fh:
-        fh.write(f"\n<sub>loop: {label} by {c['model']} at {c['at']}; usage after: 5h "
+        fh.write(f"\n<sub>workflow: {label} by {c['model']} at {c['at']}; usage after: 5h "
                  f"{(c['five_hour'] or 0):.0%}, week {(c['weekly'] or 0):.0%}</sub>\n")
 
 
 def commit(msg: str) -> None:
-    subprocess.run(["git", "add", "docs", "loop", "experiments", "tests"], cwd=ROOT, check=False)
-    subprocess.run(["git", "commit", "-q", "-m", f"loop: {msg}"], cwd=ROOT, check=False)
+    subprocess.run(["git", "add", "docs", "workflows", "experiments", "tests"], cwd=ROOT, check=False)
+    subprocess.run(["git", "commit", "-q", "-m", f"workflow: {msg}"], cwd=ROOT, check=False)
 
 
 def do_step(st: dict) -> None:
-    g, step, rd = goals(), st["step"], LOOP / "rounds" / f"{st['round']:02d}"
+    g, step, rd = goals(), st["step"], SERIES / "rounds" / f"{st['round']:02d}"
     rd.mkdir(parents=True, exist_ok=True)
-    if step == "analyze_e00":
-        claude(st, prompt_for("analyze_e00", st), g["models"]["analyze"], step)
-        footer(st, "analysis of E0.0")
+    if step == "baseline":
+        claude(st, prompt_for("baseline", st), g["models"]["analyze"], step)
+        footer(st, "baseline analysis")
         st["round"], st["step"], st["failures"] = 1, "plan", 0
-        commit("first logbook entry (E0.0 analysis)")
+        commit("first logbook entry (baseline analysis)")
         save(st)
         if not g["scorer"]["tune_cmd"]:
-            raise Halt("E0.0 analysed. Waiting for a human-approved scorer and gold data "
-                       "(set scorer.tune_cmd in loop/goals.yaml), then run again.")
+            raise Halt("Baseline analysed. Waiting for a human-approved scorer and gold data "
+                       "(set scorer.tune_cmd in goals.yaml), then run again.")
         return
     elif step == "plan":
         if not g["scorer"]["tune_cmd"]:
-            raise Halt("no scorer configured (scorer.tune_cmd in loop/goals.yaml)")
+            raise Halt("no scorer configured (scorer.tune_cmd in goals.yaml)")
         claude(st, prompt_for("plan", st), g["models"]["plan"], step)
         footer(st, f"analysis and proposal for round {st['round']}")
     elif step == "implement":
@@ -211,7 +228,7 @@ def run_loop() -> None:
     st = load()
     st["halted"] = None
     if st["protected"] and st["protected"] != protected_hashes():
-        raise SystemExit("loop/protected/ changed since the loop started; refusing to continue")
+        raise SystemExit("protected/ changed since the workflow started; refusing to continue")
     st["protected"] = protected_hashes()
     try:
         while True:
@@ -246,7 +263,10 @@ def status() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["run", "status", "pause", "stop", "resume"])
-    cmd = ap.parse_args().cmd
+    ap.add_argument("--series", default="e0", help="series directory under workflows/experiment/series/")
+    args = ap.parse_args()
+    cmd = args.cmd
+    configure(args.series)
     if cmd == "pause":
         PAUSE.touch()
     elif cmd == "stop":

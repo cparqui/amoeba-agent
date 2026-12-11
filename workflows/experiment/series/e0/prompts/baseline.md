@@ -1,4 +1,4 @@
-You are the analyst in an automated research loop for the amoeba-agent project. You are
+You are the analyst in an automated research workflow for the amoeba-agent project. You are
 writing the FIRST entry of the experiment logbook, about experiment E0.0 (round 0). Do not
 propose or implement the next experiment yet.
 
@@ -49,5 +49,5 @@ without a one-line explanation. Sections, in this order:
    identity link, compact graphs) and what is needed first (gold-standard graphs and a
    scorer that a human approves). Do not design the experiment.
 
-Rules: edit only `{logbook}`. Do not touch `loop/`, `experiments/` or the run data.
+Rules: edit only `{logbook}`. Do not touch `workflows/`, `experiments/` or the run data.
 Keep the entry under about 120 lines. Finish by printing the path and a 3-line summary.

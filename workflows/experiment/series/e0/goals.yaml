@@ -1,14 +1,14 @@
-# Experiment loop settings. YOU edit this file; the loop's agents must not.
-# The driver re-reads it before every step, so changes apply to a running loop.
+# Experiment series e0 settings. YOU edit this file; the workflow's agents must not.
+# The driver re-reads it before every step, so changes apply to a running workflow.
 
 goal: >
   Find the prompting/pipeline setup that makes a small local model turn observations into
   an accurate, complete, consistent knowledge graph (see docs/logbook.md).
 
 # --- Stopping: success --------------------------------------------------------------
-# The loop stops with SUCCESS only when EVERY metric meets its threshold on the tuning
+# The workflow stops with SUCCESS only when EVERY metric meets its threshold on the tuning
 # split and then again (once) on the held-out split. Starting values are guesses; tune them.
-# All metrics are computed by code in loop/protected/ (not yet written: see logbook).
+# All metrics are computed by code in protected/ (not yet written: see logbook).
 thresholds:
   precision:   {min: 0.80}   # extracted triples that the gold graph supports
   recall:      {min: 0.80}   # gold triples that were extracted
@@ -27,7 +27,7 @@ max_consecutive_failures: 2
 usage:
   five_hour_ceiling: 0.60        # above this: sleep until the 5-hour window resets
   weekly_ceiling: 0.70           # above this: stop
-  weekly_share: 0.15             # stop after the loop has used this much of the weekly limit
+  weekly_share: 0.15             # stop after the workflow has used this much of the weekly limit
   call_guard_usd: 6              # per-call runaway cap (API-equivalent estimate)
 
 # --- Which Claude model does each step -----------------------------------------------
@@ -37,7 +37,7 @@ models:
   implement: sonnet  # writes and smoke-tests code, prompts, configs
 
 # --- Scorer ---------------------------------------------------------------------------
-# Until a human-approved scorer exists the loop pauses after the first analysis.
+# Until a human-approved scorer exists the workflow pauses after the first analysis.
 # Command gets {round_dir}; must write {round_dir}/metrics.json: {metric: value, ...}.
 scorer:
   tune_cmd: null
