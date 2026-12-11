@@ -1,0 +1,19 @@
+{
+  "name": "r03-event-and-json-examples-gemma3-1b",
+  "hypothesis": "Rounds 1-2 fail mostly on event lines (t=N ... key=value) and JSON input: keys become subjects/relations, coordinates split into x/y, values land in the relation with a 'true' placeholder. Adding one worked event-line example and one worked JSON example (non-gold content: rover/fuel, beacon/gate) to the round-1 prompt raises precision to >= 0.30 and recall to >= 0.32 (from 0.186/0.213) and consistency to >= 0.15. Names registry off (--names none) so the comparison is against round 1.",
+  "run_cmd": [
+    "uv", "run", "python", "-m", "experiments.translation.kg_lab",
+    "--config", "/media/nfs/projects/amoeba-agent/experiments/translation/config.yaml",
+    "--gold", "workflows/experiment/series/e0/protected/gold.yaml",
+    "--model", "gemma3-1b",
+    "--decoding", "constrained",
+    "--temperature", "0",
+    "--seed", "1234",
+    "--repeats", "1",
+    "--max-tokens", "400",
+    "--names", "none",
+    "--examples", "formats",
+    "--out", "/media/nfs/projects/amoeba-agent/.claude/worktrees/prompt-lab/workflows/experiment/series/e0/rounds/03"
+  ],
+  "timeout_s": 1800
+}
