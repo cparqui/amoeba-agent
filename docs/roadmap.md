@@ -23,8 +23,10 @@ Get the loop running end to end and measure its cost before measuring learning.
 - A null environment that replays a fixed observation stream, for repeatable benchmarks.
 - Calibration streams: fully deterministic (`H_true = 0`) and fully random (known `H_true`).
 
+Observations are stochastic, so raw surprise cannot reach zero: every learning result is reported as excess bits (S − `H_true`), which is why each environment must expose `H_true`.
+
 **Exit criteria**
-- E0.0.1 KG construction with a given ontology: a local model that is given the ontology (relation names, descriptions, argument types, synonyms) and a retrieved entity registry reconstructs the knowledge graph of a statement, with parse rate and ontology conformance ≥ 95%, precision and recall ≥ 0.8 and paraphrase consistency ≥ 0.8 on held-out text, or a decision to put a fine-tuned perceiver on the critical path
+- E0.0.1 KG construction with a given ontology: a local model that is given the ontology (relation names, descriptions, argument types, synonyms) and a retrieved entity registry reconstructs the knowledge graph of a statement, with parse rate and ontology conformance ≥ 95%, precision and recall ≥ 0.8 and paraphrase consistency ≥ 0.8 on held-out text, or a decision to put a fine-tuned perceiver on the critical path. E0.0 fidelity is also the constraint against surprise-gaming: once scoring happens in the internal language (multimodal percepts are scored after Perceive translates them into s-expressions), a cell could lower S by translating into bland, predictable expressions, so translation fidelity must hold alongside any drop in surprise
 - E0.0.2 KG construction with an open vocabulary: the same task with no ontology, so the model invents relation names. Reported as the cost of open vocabulary against E0.0.1 (gaps in precision, recall and consistency, and whether the lexicon converges). No pass mark
 - E0.1 Loop latency per stage: stable latency distributions; dominant stage identified
 - E0.2 Throughput and per-stage routing: a default routing configuration recorded
@@ -42,6 +44,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - Relevance-weighted surprise with weights in the genome
 - Ablation switches: no Model stage (PDA), full-history memory, summary memory
 - Evaluation scripts: excess-bits curves, credit reports, graph-overlap comparison between cells
+- Fidelity guard: E0.0-style fidelity scoring of Perceive's translations runs alongside surprise, so a fall in S from degenerate translations is detected
 
 **Environments**
 - Petri variants with 1, 3 and 5 hidden rules, conditional rules, and irreducibly random events
@@ -65,6 +68,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - Curiosity term in Decide to avoid the dark-room problem
 - Sleep phase: merge, decay, prune, and form relations about relations
 - Third-party environment adapters and baselines (AriGraph-style memory, graph-exploration baseline)
+- Minimal LoRA training script (peft) on a frozen 0.6–1B base, for E2.6
 
 **Environments**
 - Behavior-suite dishes: chemotaxis, avoidance, homeostasis, habituation, association, each with scripted-optimal and random reference policies
@@ -79,6 +83,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - E2.3 Sleep consolidation: size stays bounded with no rise in excess bits
 - E2.4 Second embodiment, text games versus AriGraph: PMDA matches or beats it at small model sizes
 - E2.5 Third embodiment, ARC-AGI-3: more levels or fewer actions than the exploration-only baseline
+- E2.6 Verified vs unverified consolidation (mini-replication of Buehler 2026): in the line world, LoRA on a frozen 0.6–1B base trained from world-verified transitions lowers held-out excess bits, training on the cell's own unverified outputs does not, and verified + replay limits forgetting
 
 ## Phase 3: Populations and variation
 
@@ -104,7 +109,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 - Cell-to-cell messaging: local transport first, then Celluler over Pear/Holepunch
 - Signal actions and morphogen-style broadcasts; shared colony energy
 - Expression programs selected by signals; lateral inhibition
-- Consensus on shared relations across cells
+- Consensus by cross-verification: a relation proposed by one cell is adopted only if it lowers surprise on other cells' own observations; majority voting is implemented only as a negative control
 
 **Environments**
 - Multi-resource dish: two resource types that need different senses
@@ -115,7 +120,7 @@ Get the loop running end to end and measure its cost before measuring learning.
 **Exit criteria**
 - E4.1 Division of labor: differentiating colonies develop stable types and beat generalists
 - E4.2 Lateral inhibition: type ratios move closer to the optimum
-- E4.3 Consensus as a shared interface: surprise-minimizing consensus beats naive merging and no sharing
+- E4.3 Consensus as a shared interface: cross-verified consensus beats naive merging, no sharing and majority voting (negative control)
 - E4.4 Vocabulary construction: colonies that negotiate their message vocabulary converge on a compact shared one, with shorter messages than a fixed natural-language vocabulary at equal task success. Builds on E1.9 and E4.3
 
 ## Phase 5: Development and growth control
@@ -138,7 +143,9 @@ Get the loop running end to end and measure its cost before measuring learning.
 
 ## Phase 6: Substrates
 
-Weight consolidation (E6.1, E6.2) can start as soon as E2.3 sleep consolidation works, in parallel with Phases 3–5.
+Weight consolidation (E6.1, E6.2) can start once E2.3 sleep consolidation and E2.6 verified consolidation work, in parallel with Phases 3–5. Because E2.6 tests the key design choice, E6.1 and E6.2 are framed as confirmations at full scale rather than open exploration.
+
+Defaults adopted (following Buehler 2026): a shared trunk plus personal per-cell adapters, unconstrained LoRA (orthogonal constraints gave no gain there), and replay to protect earlier knowledge.
 
 **Deliverables**
 - Per-cell LoRA adapters trained during sleep, from long-confirmed relations and from high-surprise transitions
@@ -150,8 +157,12 @@ Weight consolidation (E6.1, E6.2) can start as soon as E2.3 sleep consolidation 
 - Multisensory dish: one resource visible only in images, another only in sound
 
 **Exit criteria**
-- E6.1 Graph-to-weights consolidation: ΔS of consolidated relations falls to about zero; removing them leaves excess bits unchanged
-- E6.2 Adapters learned from surprising transitions: beats graph-only learning without more forgetting than E1.6
+- E6.1 Graph-to-weights consolidation (confirmation, gated on E2.6): ΔS of consolidated relations falls to about zero; removing them leaves excess bits unchanged
+- E6.2 Adapters learned from surprising transitions (confirmation, gated on E2.6): beats graph-only learning without more forgetting than E1.6
 - E6.3 Per-type adapters for specialized cells: improve fitness at modest cost
 - E6.4 Multimodal sensory cells: fitness gain justifies the latency cost
 - E6.5 Trained encoders and decoders per stage: match general-model learning at a fraction of the latency
+
+## Related evidence
+
+- Buehler, *By Their Own Making: Shared Representations, Emergent Capabilities, and the Discovery Regime in Science* (alphaXiv, Dec 2026), https://www.alphaxiv.org/abs/2611.shared-representations-scientific-discovery. A frozen base model with LoRA updates from simulator-verified labels improves sharply on held-out cases while an unverified self-loop does not; swarms with a shared trunk, personal adapters and a shared board scale to 256 agents; unverified majority voting fails when a misconception is shared. This informs E2.6, E4.3 and the Phase 6 defaults. Caveats: swarm results are single-seed, all environments are deterministic simulators, and the paper is not peer reviewed. In Amoeba the verifier is the world's next observation, which is noisy, hence the reliance on excess bits.
