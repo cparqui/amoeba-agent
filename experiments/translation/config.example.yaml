@@ -1,4 +1,4 @@
-# E0.0 config. Copy to config.yaml (git-ignored) and edit.
+# A0.0 config. Copy to config.yaml (git-ignored) and edit.
 #
 # Each endpoint is one model. Give it either:
 #   serve:    the pipeline starts a llama.cpp server for it (free port, health check,
@@ -32,7 +32,7 @@ endpoints:
     serve:
       hf: "ggml-org/Inkling-2-Mini-GGUF:IQ4_NL"
       # -c: the model advertises a 1M context; cap it so the KV cache (one per
-      # loop pass) fits. --no-mmproj: skip the vision encoder, E0.0 is text only.
+      # loop pass) fits. --no-mmproj: skip the vision encoder, A0.0 is text only.
       args: ["-c", "8192", "--no-mmproj"]
     extra:
       # Reasoning can't be fully disabled ("none" still reasons a little), so

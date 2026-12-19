@@ -1,4 +1,4 @@
-"""Tests for experiment E0.0 (no model servers needed)."""
+"""Tests for experiment A0.0 (no model servers needed)."""
 
 from __future__ import annotations
 
