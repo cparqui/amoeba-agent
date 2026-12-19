@@ -2,11 +2,14 @@
 
 This document describes the design of a single Amoeba cell and the tech stack it builds on. It records the decisions made so far; the code in `src/amoeba/` is still a scaffold.
 
+It describes the **v0 cell** built from prompted off-the-shelf models (Track A). The **target cell** replaces those prompts with small trained models around the same loop and the same relational world model; it is specified in [latent-pmda.md](latent-pmda.md) and built in Track B ([custom-models-track.md](custom-models-track.md)).
+
 ## Design principles
 
 1. **The cell knows nothing outside its interface.** Following Hoffman's interface theory of perception, a cell never sees the world directly. It sees observations, and it builds a model that lets it predict and act on them. That model is the cell's interface, its memory and its identity.
 2. **The world model is relational.** Entities have no intrinsic properties; everything a cell knows is a relation between entities.
-3. **Prediction is the learning signal.** A model is good to the degree that it makes the next observation less surprising, measured with a language model's token probabilities.
+3. **Prediction is the learning signal.** A model is good to the degree that it makes the next observation less surprising, measured as a predictor's log-probability of the next observation: a language model's token probabilities in the v0 cell, a latent world model's in the target cell.
+6. **Memory grows outside the model.** What a cell learns in its lifetime goes into the relation store, not into weights. Weights change only in sleep and between generations, so the store's contribution can be measured against a fixed model.
 4. **Keep the cell small.** The whole loop lives in one file, `agent.py`, with no web dependencies.
 5. **Separate what is inherited from what is lived.** The genome (heritable configuration) and the soma (lifetime state) are kept apart so that evolution and learning can be studied separately.
 
@@ -35,6 +38,18 @@ flowchart LR
 | **Act** | intent, affordances | one concrete action, plus the predictive context kept for the next step |
 
 Act may choose an internal "thought" action that loops back into Perceive without touching the environment.
+
+### v0 cell and target cell
+
+Each stage keeps its contract (inputs, outputs, relation operations) when its substrate changes, so components move from Track A to Track B one at a time.
+
+| Stage | v0 cell (Track A) | Target cell (Track B) | Swap gate |
+|---|---|---|---|
+| Scorer | Base LM, prompt log-probabilities | Latent world model `F_φ`, Gaussian NLL of the next latent | J0 |
+| Perceive | Prompted SLM → s-expressions | Shared JEPA encoder `E_θ`; s-expressions decoded on demand | J2 |
+| Model | Prompted SLM proposes relation operations | Same proposals, accepted by ΔJ under `F_φ` (hybrid); then a distilled writer `π_ψ` | J3, J4, J5 |
+| Decide | Prompted SLM states an intent | `F_φ` rolled forward per candidate action, scored against the motivation latent `z_m` | J6 |
+| Act | Prompted SLM picks an affordance | Argmin over affordances; renderer `R_ω` for open-ended actions | J6 |
 
 ## Surprise and the learning signal
 
@@ -122,10 +137,12 @@ environments/          separate uv workspace package (amoeba-environments); depe
 | Inference | llama.cpp server (prompt log-probabilities, grammar-constrained JSON); vLLM as an alternative |
 | Models | a **base** model as the scorer (better calibrated than instruct models); small instruct models for Perceive, Model, Decide and Act. Candidates: LFM2.5-350M, LFM2/LFM2.5 1–3B, Qwen3.5-0.8B, Gemma 3 1B / Gemma 4 E4B |
 | Orchestration | a plain async loop; pydantic-graph's builder API only if fork/join becomes useful |
+| Custom models (Track B) | PyTorch in a separate package with an optional `models` dependency group; reached only through the stage interfaces, never imported by `agent.py` |
 
 Model choice per stage lives in the genome, so routing can be tuned by evolution.
 
 ## Future directions
 
 - **Colonies over Celluler**: cell-to-cell transport over Pear/Holepunch, relation exchange, consensus on a shared interface.
-- **Weights**: per-cell or per-type LoRA adapters, distilled from long-confirmed relations during "sleep", then trained encoders and decoders for the stages.
+- **Weights**: per-cell or per-type LoRA adapters, distilled from long-confirmed relations during "sleep".
+- **Trained stages**: the encoder, latent world model, graph writer and action renderer of [latent PMDA](latent-pmda.md), developed in Track B.
