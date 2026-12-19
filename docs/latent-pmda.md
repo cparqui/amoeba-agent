@@ -62,7 +62,7 @@ Two additions to the current data model:
 | Encoder `E_θ` | Per-modality stems into one transformer trunk; role embeddings {obs, kg, goal, action} | LeJEPA: cross-view + temporal latent prediction, SIGReg | Offline; frozen while awake; updated in sleep or between generations | Yes |
 | World model `F_φ` | Transformer over `[H_≤t; Z_k; z_a]`, Gaussian head, ensemble of N heads | Gaussian NLL of the next latent, with `Z_k` and `z_a` dropped at random | Offline on rollouts; frozen while awake | Yes |
 | Graph writer `π_ψ` | v0: the current prompted SLM Model stage. v1: small decoder from `(H_t, Z_k)` to s-expression edits | Maximize ΔJ per accepted edit | Sleep: rejection-sampling fine-tuning on accepted edits; later GRPO with ΔJ as reward | Yes |
-| Action renderer `R_ω` | Small decoder from `(H_t, ẑ*)` to action text; may share the writer's decoder | Inverse dynamics `log p(a_t ∣ z_t, z_{t+1})` | Offline and in sleep, on logged transitions | Yes |
+| Action renderer `R_ω` | Small decoder from `(H_t, ẑ*)` to an s-expression call; shares the writer's decoder with a different prefix | Inverse dynamics `log p(a_t ∣ z_t, z_{t+1})` | Offline and in sleep, on logged transitions | Yes |
 | Drive function `D_g` | Fixed function in the genome | None within a lifetime | Mutation and selection | No: supplied by evolution |
 
 World model, trained with targets from the frozen encoder and independent masks (`Z_k` dropped with p = 0.5, `z_a` with p = 0.2), so one set of weights evaluates with or without the graph and with or without an action:
@@ -86,6 +86,20 @@ z_m = \sum_j w_j(\text{state}_t)\, \bar{E}_\theta(\text{goal}_j)
 ```
 
 Goal texts and weight curves are genome parameters. `z_m` changes during a lifetime only because the state changes, so a cell cannot reward itself by rewriting its goals.
+
+## Structured outputs
+
+All decoders in the target cell emit s-expressions, and the hypothesis is that this is both efficient and effective for trained decoders.
+
+| Output | Form | Consumer |
+|---|---|---|
+| Graph edit | `(assert (at food x3))`, `(weaken r17)`, nested modifiers `(at_time 7 (touches ?x1 self))` | Serialization layer → typed relation ops → store interface (SQLite now; any graph database) |
+| Affordance | Signature, e.g. `(move (dir left right))` | Grammar for the action decoder, and encoded by `E_θ` as `z_a` |
+| Action | Call, e.g. `(move left)` | Serialization layer → environment |
+
+Why: one small grammar covers edits and actions, so the writer and the renderer can share a decoder and a GBNF constraint. S-expressions use fewer tokens than JSON for the same triple, which matters at 50–150M parameters. Functions and their signatures are native to the syntax. The format is taught in pretraining and fine-tuning rather than coaxed out of a prompt.
+
+The typed schemas sit between the text forms and everything else. JSON from Track A and s-expressions from Track B must round-trip through them without loss, because Track A's accepted edits are the writer's training data. Off-the-shelf models in Track A use JSON-schema output; they use s-expressions only if fine-tuned.
 
 ## Relation to the surprise signal
 
@@ -115,7 +129,7 @@ Latent surprise is in nats per latent dimension. It ignores detail the encoder d
 4. **Retrieve.** k-hop walk from linked entities plus nearest relation embeddings to `H_{t+1}`; encode to `Z_k`.
 5. **Motivate.** Compute `z_m` from the drive function.
 6. **Decide.** For each `a ∈ A_{t+1}`, roll `F_φ` forward h steps on every ensemble head; compute `𝒢(a)`.
-7. **Act.** Take `a*`; render with `R_ω` if open-ended. Cache the context for the next step.
+7. **Act.** Take `a*`; render it with `R_ω` as an s-expression call if open-ended. Cache the context for the next step.
 
 ## Learning clocks
 

@@ -46,10 +46,17 @@ Each stage keeps its contract (inputs, outputs, relation operations) when its su
 | Stage | v0 cell (Track A) | Target cell (Track B) | Swap gate |
 |---|---|---|---|
 | Scorer | Base LM, prompt log-probabilities | Latent world model `F_φ`, Gaussian NLL of the next latent | J0 |
-| Perceive | Prompted SLM → s-expressions | Shared JEPA encoder `E_θ`; s-expressions decoded on demand | J2 |
+| Perceive | Prompted SLM → JSON-schema percept | Shared JEPA encoder `E_θ`; s-expressions decoded on demand | J2 |
 | Model | Prompted SLM proposes relation operations | Same proposals, accepted by ΔJ under `F_φ` (hybrid); then a distilled writer `π_ψ` | J3, J4, J5 |
 | Decide | Prompted SLM states an intent | `F_φ` rolled forward per candidate action, scored against the motivation latent `z_m` | J6 |
 | Act | Prompted SLM picks an affordance | Argmin over affordances; renderer `R_ω` for open-ended actions | J6 |
+
+**Structured outputs.** Every stage's output is one of two typed schemas: relation operations and actions. A serialization layer maps both directions between the schemas and their text forms, and the relation store sits behind a store interface (SQLite now; another graph database later) that consumes only the typed operations.
+
+- **v0 cell:** off-the-shelf SLMs emit JSON through schema-constrained decoding, which they handle without training.
+- **Target cell:** trained decoders emit s-expressions. A graph edit is `(assert (at food x3))`; an affordance is a signature such as `(move (dir left right))` and an action is a call `(move left)`. One small grammar covers both, and the format is learned in training rather than prompted.
+- **Off-the-shelf models use s-expressions only if fine-tuned.** If an SLM is fine-tuned, E0.0 measures the fine-tuned model.
+- **JSON and s-expressions must round-trip losslessly** through the typed schemas. Track A's accepted edits are training data for Track B's writer.
 
 ## Surprise and the learning signal
 

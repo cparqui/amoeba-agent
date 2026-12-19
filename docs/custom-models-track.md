@@ -29,6 +29,8 @@ Every Track B component enters through an interface Track A already has, so the 
 | Graph writer | Model stage (same relation operations) |
 | Latent Decide + action renderer | Decide and Act stages |
 
+S-expressions are a Track B format: the trained decoders emit them for graph edits and actions, and a serialization layer turns them into typed operations for the store interface and the environment (see Structured outputs in [latent-pmda.md](latent-pmda.md)). Track A's prompted SLMs keep JSON-schema output.
+
 Track B code lives in its own package with an optional `models` dependency group (PyTorch and friends). The hybrid cell, the point where the tracks meet, uses the SLM Model stage as the writer's proposal prior with Track B's scorer and Decide.
 
 ## Background
@@ -51,7 +53,7 @@ Each experiment gates the next one in its column. J0–J6 build a single cell; J
 | **J2** | Can a decoder read the internal language out of latents? | Decoder from latents to s-expressions on frozen latents, scored with E0.0 data and scorers | Fidelity and consistency within 10 points of the best E0.0.1 perceiver at a fraction of its latency | E0.0.1, E1.9 |
 | **J3** | Does the graph earn ΔS through the conditioning path? | Hand-written true rules as relations, frozen world model | ΔS > 0 on rule-governed steps, ≈ 0 elsewhere | E1.3 |
 | **J4** | Does memory grow outside a fixed model? (central claim) | All weights frozen; hybrid writer (SLM proposals, ΔJ acceptance) over a long lifetime | Held-out excess surprise keeps falling as \|G\| grows; resetting G restores it | E1.1, E1.2 |
-| **J5** | Can a learned writer replace the SLM? | Writer fine-tuned in sleep on J4's accepted edits | Acceptance rate and final J match the SLM writer at a fraction of its latency | E6.5 |
+| **J5** | Can a learned writer replace the SLM, and are s-expressions the better output format? | Writer trained on J4's accepted edits (converted from JSON through the typed schemas); arms: s-expression vs JSON output at equal decoder size | Acceptance rate and final J match the SLM writer at a fraction of its latency. Format hypothesis holds if s-expressions match or beat JSON on validity and acceptance with fewer tokens per edit | E6.5 |
 | **J6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite; β > 0 escapes the dark room; beats Track A's Decide at equal compute | E2.1, E2.2, E1.4 |
 | **J7** | Do cells trained apart agree up to a rotation? | 3–4 cells on disjoint data or stream subsets; orthogonal Procrustes; cross-verification in latent space vs over text | Post-rotation alignment per pair; latent cross-verification matches or beats text cross-verification on E4.3's setup at lower cost | E4.3, E4.4 |
 
