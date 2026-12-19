@@ -1,4 +1,4 @@
-"""E0.0 runner: translate observations under every condition, judge, score.
+"""A0.0 runner: translate observations under every condition, judge, score.
 
 One command does everything, starting and stopping a llama-server per model:
 
@@ -420,7 +420,7 @@ def condition_name(row: dict[str, Any]) -> str:
     help="Settings file to load; default the nearest .env from the working directory up.",
 )
 def cli(env_file: str | None) -> None:
-    """E0.0: can off-the-shelf models translate observations into the internal language?"""
+    """A0.0: can off-the-shelf models translate observations into the internal language?"""
     if loaded := load_env(env_file):
         click.echo(f"settings: {loaded}", err=True)
 

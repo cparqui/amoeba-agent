@@ -16,7 +16,7 @@ The two tracks answer different questions and share most of their infrastructure
 | Strength | World knowledge and language for free | Cost, calibrated surprise, multimodality |
 | Shared | Relation store, genome/soma, gating, environments, `H_true`, MLflow tracking, the `Scorer` protocol | same |
 
-Track A's results hold whatever the substrate (E1.4, PMDA versus PDA), so they are not wasted if Track B succeeds. Track B's world model replaces Track A's scorer and Decide stage only where its gates pass.
+Track A's results hold whatever the substrate (A1.4, PMDA versus PDA), so they are not wasted if Track B succeeds. Track B's world model replaces Track A's scorer and Decide stage only where its gates pass.
 
 ## Where it plugs in
 
@@ -44,38 +44,38 @@ Track B code lives in its own package with an optional `models` dependency group
 
 ## Experiments
 
-Each experiment gates the next one in its column. J0–J6 build a single cell; J7 is the colony question.
+Each experiment gates the next one in its column. B0–B6 build a single cell; B7 is the colony question.
 
 | ID | Question | Setup | Pass criteria | Track A counterpart |
 |---|---|---|---|---|
-| **J0** | Is latent prediction error a usable surprise signal? | Tiny encoder + world model (≤ 20M) pretrained on line-world, null-replay and calibration streams | Spearman correlation of latent S with `H_true` ≥ the LM scorer's; detects injected rule changes at least as early; ≤ 10% of its per-step cost; noise floor as in E0.5 | E0.3, E0.5 |
-| **J1** | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Frozen pretrained stems + trained projections and predictor on talking video with speech | Cross-modal retrieval R@1 well above chance per pair; anomaly AUROC ≥ 0.9 for audio–video desync and swapped transcripts | E6.4 |
-| **J2** | Can a decoder read the internal language out of latents? | Decoder from latents to s-expressions on frozen latents, scored with E0.0 data and scorers | Fidelity and consistency within 10 points of the best E0.0.1 perceiver at a fraction of its latency | E0.0.1, E1.9 |
-| **J3** | Does the graph earn ΔS through the conditioning path? | Hand-written true rules as relations, frozen world model | ΔS > 0 on rule-governed steps, ≈ 0 elsewhere | E1.3 |
-| **J4** | Does memory grow outside a fixed model? (central claim) | All weights frozen; hybrid writer (SLM proposals, ΔJ acceptance) over a long lifetime | Held-out excess surprise keeps falling as \|G\| grows; resetting G restores it | E1.1, E1.2 |
-| **J5** | Can a learned writer replace the SLM, and are s-expressions the better output format? | Writer trained on J4's accepted edits (converted from JSON through the typed schemas); arms: s-expression vs JSON output at equal decoder size | Acceptance rate and final J match the SLM writer at a fraction of its latency. Format hypothesis holds if s-expressions match or beat JSON on validity and acceptance with fewer tokens per edit | E6.5 |
-| **J6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite; β > 0 escapes the dark room; beats Track A's Decide at equal compute | E2.1, E2.2, E1.4 |
-| **J7** | Do cells trained apart agree up to a rotation? | 3–4 cells on disjoint data or stream subsets; orthogonal Procrustes; cross-verification in latent space vs over text | Post-rotation alignment per pair; latent cross-verification matches or beats text cross-verification on E4.3's setup at lower cost | E4.3, E4.4 |
+| **B0** | Is latent prediction error a usable surprise signal? | Tiny encoder + world model (≤ 20M) pretrained on line-world, null-replay and calibration streams | Spearman correlation of latent S with `H_true` ≥ the LM scorer's; detects injected rule changes at least as early; ≤ 10% of its per-step cost; noise floor as in A0.5 | A0.3, A0.5 |
+| **B1** | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Frozen pretrained stems + trained projections and predictor on talking video with speech | Cross-modal retrieval R@1 well above chance per pair; anomaly AUROC ≥ 0.9 for audio–video desync and swapped transcripts | A6.4 |
+| **B2** | Can a decoder read the internal language out of latents? | Decoder from latents to s-expressions on frozen latents, scored with A0.0 data and scorers | Fidelity and consistency within 10 points of the best A0.0.1 perceiver at a fraction of its latency | A0.0.1, A1.9 |
+| **B3** | Does the graph earn ΔS through the conditioning path? | Hand-written true rules as relations, frozen world model | ΔS > 0 on rule-governed steps, ≈ 0 elsewhere | A1.3 |
+| **B4** | Does memory grow outside a fixed model? (central claim) | All weights frozen; hybrid writer (SLM proposals, ΔJ acceptance) over a long lifetime | Held-out excess surprise keeps falling as \|G\| grows; resetting G restores it | A1.1, A1.2 |
+| **B5** | Can a learned writer replace the SLM, and are s-expressions the better output format? | Writer trained on B4's accepted edits (converted from JSON through the typed schemas); arms: s-expression vs JSON output at equal decoder size | Acceptance rate and final J match the SLM writer at a fraction of its latency. Format hypothesis holds if s-expressions match or beat JSON on validity and acceptance with fewer tokens per edit | A6.5 |
+| **B6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite; β > 0 escapes the dark room; beats Track A's Decide at equal compute | A2.1, A2.2, A1.4 |
+| **B7** | Do cells trained apart agree up to a rotation? | 3–4 cells on disjoint data or stream subsets; orthogonal Procrustes; cross-verification in latent space vs over text | Post-rotation alignment per pair; latent cross-verification matches or beats text cross-verification on A4.3's setup at lower cost | A4.3, A4.4 |
 
-J1 and J7 need the multisensory dish (one resource visible only in images, another only in sound), built when J1 starts rather than in Phase 6.
+B1 and B7 need the multisensory dish (one resource visible only in images, another only in sound), built when B1 starts rather than in Phase 6.
 
 ## Decision gates
 
 | Gate | Outcome | Action |
 |---|---|---|
-| J0 (about 2 weeks) | Pass | Latent scorer becomes a supported `Scorer`; Track A reports both scorers in E0.3/E0.5 |
+| B0 (about 2 weeks) | Pass | Latent scorer becomes a supported `Scorer`; Track A reports both scorers in A0.3/A0.5 |
 | | Fails on correlation, wins on cost | Latent scorer as a cheap pre-filter; escalate to the LM scorer on high surprise |
 | | Fails | Park Track B until Phase 6 |
-| J3 + J4 | Pass | The hybrid cell becomes Track A's default from Phase 1 on |
-| J2 + J5 | Pass | SLMs leave the Perceive and Model stages; Track A keeps them only for language-facing actions |
-| J6 | Pass | Latent Decide replaces prompted Decide |
-| J7 | Pass | Latent alignment becomes the default consensus substrate for Phase 4 |
+| B3 + B4 | Pass | The hybrid cell becomes Track A's default from Phase 1 on |
+| B2 + B5 | Pass | SLMs leave the Perceive and Model stages; Track A keeps them only for language-facing actions |
+| B6 | Pass | Latent Decide replaces prompted Decide |
+| B7 | Pass | Latent alignment becomes the default consensus substrate for Phase 4 |
 
 ## Risks
 
-- **Theory may not transfer.** The guarantees need conditions that text grid worlds may not meet, and two rebuttals already target the Platonic proof. J0 tests the practical claim directly.
+- **Theory may not transfer.** The guarantees need conditions that text grid worlds may not meet, and two rebuttals already target the Platonic proof. B0 tests the practical claim directly.
 - **No prior knowledge.** A latent cell knows only its pretraining rollouts. Track A's SLMs know that food is good and walls block. The hybrid cell keeps that prior in the writer's proposals.
 - **Units.** Latent NLL is not bits per observation token; excess bits need a decoder.
 - **Dependency weight.** PyTorch stays in an optional group behind existing interfaces.
-- **Data.** Three-stream data with aligned transcripts needs a dataset choice and a licensing check before J1.
-- **Surprise gaming.** Frozen encoder targets close one route; the fidelity guard must cover the latent path through J2's decoder.
+- **Data.** Three-stream data with aligned transcripts needs a dataset choice and a licensing check before B1.
+- **Surprise gaming.** Frozen encoder targets close one route; the fidelity guard must cover the latent path through B2's decoder.

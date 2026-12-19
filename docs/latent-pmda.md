@@ -137,7 +137,7 @@ Latent surprise is in nats per latent dimension. It ignores detail the encoder d
 |---|---|---|
 | Pretraining (once) | `E_θ`, `F_φ`, `R_ω` | LeJEPA; `𝓛_F` with the graph dropped; inverse dynamics |
 | Awake (every step) | Graph G, relation credit, replay buffer, drive state | Accept edits that raise ΔJ |
-| Sleep | `π_ψ` weights; per-cell adapter on `F_φ`; graph pruning | Fine-tune on accepted edits; consolidate long-credited relations into the adapter (E6.1) |
+| Sleep | `π_ψ` weights; per-cell adapter on `F_φ`; graph pruning | Fine-tune on accepted edits; consolidate long-credited relations into the adapter (A6.1) |
 | Generations | Genome | Mutation and selection |
 
 The writer's weights are not learned online. Changing both the graph and the policy that writes it every step would make it impossible to attribute gains to either.
@@ -174,10 +174,10 @@ The latent cell is roughly 30–100× cheaper per step and gives Decide a calibr
 | Delayed credit: an edit may pay off beyond the replay window | Per-relation credit that accrues on later ΔS; retract on sustained negative credit |
 | Huge discrete edit space | SLM as the proposal prior (writer v0), distilled later |
 | A graph slice is a set; pooling loses which relation matters | Feed `Z_k` as tokens the predictor attends to, with role embeddings |
-| No `H_true` comparison for latent surprise | Rank correlation with `H_true` (J0); decode for absolute numbers |
-| Private graph codes | λ\|G\| penalty, text-anchored decoder (J2), E0.0 fidelity checks |
+| No `H_true` comparison for latent surprise | Rank correlation with `H_true` (B0); decode for absolute numbers |
+| Private graph codes | λ\|G\| penalty, text-anchored decoder (B2), A0.0 fidelity checks |
 | Planning cost | Enumerate affordances (usually under 10), h ≤ 3; amortize later |
-| Frozen predictor limits generalization to novel dynamics | Sleep adapters on `F_φ` (E2.6, E6.1) |
+| Frozen predictor limits generalization to novel dynamics | Sleep adapters on `F_φ` (A2.6, A6.1) |
 
 ## Related work
 
@@ -191,7 +191,7 @@ The latent cell is roughly 30–100× cheaper per step and gives Decide a calibr
 | Plan2Explore (Sekar et al. 2020) | Ensemble disagreement as information gain | Exploration only |
 | Compression progress (Schmidhuber 1991, 2009) | Reward = improvement in one's own prediction | Rewards the learner, not a memory writer |
 | REALM, RETRO (Guu et al. 2020; Borgeaud et al. 2022) | Memory judged by how much it lowers prediction loss | Nothing writes memory |
-| AriGraph (Anokhin et al. 2024, arXiv:2407.04363) | Graph memory for agents in text games (E2.4 baseline) | Prompted writes, no predictive acceptance |
+| AriGraph (Anokhin et al. 2024, arXiv:2407.04363) | Graph memory for agents in text games (A2.4 baseline) | Prompted writes, no predictive acceptance |
 | Platonic Representation Theorem (Balestriero, LeCun 2026, arXiv:2610.39302) | Graph slice as another view in one latent space | Assumes good views; contested |
 
 What none of these do is write the memory as symbolic relations and accept each write by a held-out predictive test. That is the part Amoeba has to show works.

@@ -1,4 +1,4 @@
-# E0.0: Internal-language translation
+# A0.0: Internal-language translation
 
 Can small off-the-shelf models, without fine-tuning, translate raw observations into the cell's internal language? This is the first experiment in the research agenda. It runs without the agent harness: only a script, a set of observations and some local models.
 

@@ -1,4 +1,4 @@
-"""Scoring for E0.0. Pure functions over the JSONL records written by `run`.
+"""Scoring for A0.0. Pure functions over the JSONL records written by `run`.
 
 All metrics are per condition (model x syntax x lexicon mode x decoding), pooled
 over repeats. A failed parse counts as an empty translation.
