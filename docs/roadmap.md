@@ -4,6 +4,17 @@ Build phases for Amoeba. Each phase adds the code and environments needed to run
 
 Environments live under `environments/src/amoeba_environments/`.
 
+## Parallel track J: JEPA perception and latent surprise
+
+Tests whether a JEPA should replace the language-model substrate for the Perceive stage and the Scorer. Runs alongside Phases 0–2 and does not pause them; it pulls E6.4 and E6.5 forward only if its gates pass. Full plan: [jepa-track.md](jepa-track.md).
+
+| Experiment | Question | Runs alongside |
+|---|---|---|
+| J0 | Is latent prediction error a better and cheaper surprise signal than LM log-probabilities? (go/no-go, about 2 weeks) | E0.3, E0.5 |
+| J1 | Does a three-stream (audio, video, transcript) JEPA learn aligned, predictive latents on consumer hardware? | Phase 1 |
+| J2 | Can a decoder read s-expressions out of latents at E0.0.1 fidelity? | Phase 1, E1.9 |
+| J3 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Phases 3–4, E4.3, E4.4 |
+
 ## Phase 0: Harness and baselines
 
 Get the loop running end to end and measure its cost before measuring learning.
@@ -163,6 +174,9 @@ Defaults adopted (following Buehler 2026): a shared trunk plus personal per-cell
 - E6.4 Multimodal sensory cells: fitness gain justifies the latency cost
 - E6.5 Trained encoders and decoders per stage: match general-model learning at a fraction of the latency
 
+E6.4 and E6.5 move earlier if Track J passes J1 and J2; the multisensory dish is then built during Phase 1.
+
 ## Related evidence
 
 - Buehler, *By Their Own Making: Shared Representations, Emergent Capabilities, and the Discovery Regime in Science* (alphaXiv, Dec 2026), https://www.alphaxiv.org/abs/2611.shared-representations-scientific-discovery. A frozen base model with LoRA updates from simulator-verified labels improves sharply on held-out cases while an unverified self-loop does not; swarms with a shared trunk, personal adapters and a shared board scale to 256 agents; unverified majority voting fails when a misconception is shared. This informs E2.6, E4.3 and the Phase 6 defaults. Caveats: swarm results are single-seed, all environments are deterministic simulators, and the paper is not peer reviewed. In Amoeba the verifier is the world's next observation, which is noisy, hence the reliance on excess bits.
+- Balestriero & LeCun, *LeJEPA* (arXiv:2511.08544) and *Proving and Improving the Platonic Representation Hypothesis with JEPAs* (arXiv:2610.39302, Oct 2026); Klindt, LeCun & Balestriero, *When Does LeJEPA Learn a World Model?* (arXiv:2605.26379). These motivate Track J. Caveats and rebuttals are listed in [jepa-track.md](jepa-track.md).
