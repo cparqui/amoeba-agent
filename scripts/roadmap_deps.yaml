@@ -1,0 +1,50 @@
+# Hand-maintained inputs to scripts/import_roadmap.py: what the roadmap prose does not say in machine-readable form.
+# Review this file; edges marked "inferred" are my reading of docs/custom-models-track.md, not stated outright.
+
+initiative: amoeba-roadmap
+
+# Experiments that already have a series in amoeba-lab (workflows/experiment/series/<name>).
+# Everything else gets the `needs:charter` label: the campaign will not pull it until a human
+# provides goals.yaml, a scorer and gold data and removes the label.
+series:
+  A0.0.1: e0.0.1-vote   # follow-up series on orders and pooling; the first series (e0.0.1) finished
+  A0.0.2: e0            # open vocabulary; paused at round 6
+
+# Experiments that do NOT wait for their phase's build epic.
+no_build_dep: [A0.0.1, A0.0.2, A6.1, A6.2]
+
+# Phase to rank Track B experiments in ("Runs alongside" in docs/roadmap.md).
+rphase:
+  B0: 0
+  B1: 1
+  B2: 0
+  B3: 1
+  B4: 1
+  B5: 6
+  B6: 1
+  B7: 4
+
+# <experiment>: [experiments it waits for]
+needs:
+  # stated in docs/roadmap.md
+  A1.9: [A0.0.1, A0.0.2]        # "Builds on A0.0.1"; needs the open-vocabulary result too
+  A4.4: [A1.9, A4.3]            # "Builds on A1.9 and A4.3"
+  A6.1: [A2.3, A2.6]            # "can start once A2.3 sleep consolidation and A2.6 verified consolidation work"
+  A6.2: [A2.6]                  # "(confirmation, gated on A2.6)"
+  # inferred from docs/custom-models-track.md setups; remove any that are wrong
+  B2: [B0]                      # decoder on frozen latents
+  B3: [B0]                      # frozen world model
+  B4: [B3]                      # B3 + B4 gate together; B4 builds on the conditioning path
+  B5: [B4]                      # "Writer trained on B4's accepted edits"
+  B6: [B0]                      # latent world model for expected-free-energy scoring
+  B7: [B4]                      # cells with memory trained apart
+
+# Free-text notes carried into the epic description.
+notes:
+  A0.0.1: >
+    Series e0.0.1-vote already ran 10 rounds and halted at max_rounds, so the next step is review and
+    ablation, not more rounds. The exit criterion (0.8 on held-out, or a fine-tuned perceiver on the critical
+    path) is open: see amoeba-lab docs/decisions.md. A fine-tuning decision is the owner's, never the campaign's.
+  A0.0.2: >
+    Series e0 is paused at round 6 (a PAUSE file). Resume on lfm2.5-2.6b with the settled E0.0.1 recipe as baseline.
+  B0: "Decision gate, about 2 weeks of work; see the Decision gates table in docs/custom-models-track.md."
