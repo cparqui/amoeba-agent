@@ -14,9 +14,12 @@ class Client:
         self.base_url = base_url
         self._http = http or httpx.Client(base_url=base_url, timeout=300.0)
 
-    def step(self, text: str, affordances: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def step(
+        self, text: str, affordances: list[dict[str, Any]] | None = None, h_true: float | None = None
+    ) -> dict[str, Any]:
         """Send an observation and return the cell's response."""
-        return self._json(self._http.post("/step", json={"text": text, "affordances": affordances or []}))
+        body = {"text": text, "affordances": affordances or [], "h_true": h_true}
+        return self._json(self._http.post("/step", json=body))
 
     def state(self) -> dict[str, Any]:
         """Fetch the cell's state."""
