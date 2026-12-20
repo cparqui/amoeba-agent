@@ -16,17 +16,22 @@ def create_app(
     genome_path: str | Path | None = None,
     db_path: str | Path | None = None,
     cell_id: str | None = None,
+    scorer_url: str | None = None,
+    step_log_path: str | Path | None = None,
 ) -> FastAPI:
     """Build the FastAPI app for a single cell.
 
     Without an `agent`, one is built from the given paths, falling back to the
-    AMOEBA_GENOME, AMOEBA_DB and AMOEBA_CELL_ID environment variables.
+    AMOEBA_GENOME, AMOEBA_DB, AMOEBA_CELL_ID, AMOEBA_SCORER_URL and AMOEBA_STEP_LOG
+    environment variables.
     """
     if agent is None:
         agent = Agent.create(
             genome_path=genome_path or os.environ.get("AMOEBA_GENOME") or None,
             db_path=db_path or os.environ.get("AMOEBA_DB") or ":memory:",
             cell_id=cell_id or os.environ.get("AMOEBA_CELL_ID") or "cell",
+            scorer_url=scorer_url or os.environ.get("AMOEBA_SCORER_URL") or None,
+            step_log_path=step_log_path or os.environ.get("AMOEBA_STEP_LOG") or None,
         )
     app = FastAPI(title=f"amoeba:{agent.cell_id}")
     app.state.agent = agent

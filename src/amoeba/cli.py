@@ -34,24 +34,30 @@ def main() -> None:
 @click.option("--genome", type=click.Path(exists=True, dir_okay=False), help="Genome YAML (default: packaged).")
 @click.option("--db", default=":memory:", show_default=True, help="World-model database for this cell.")
 @click.option("--cell-id", default="cell", show_default=True)
+@click.option("--scorer-url", help="llama.cpp server used to score surprise (default: no scoring).")
+@click.option("--step-log", type=click.Path(dir_okay=False), help="Append one JSON line per step to this file.")
 @click.option("--host", default="127.0.0.1", show_default=True)
 @click.option("--port", default=8700, show_default=True)
-def run(genome: str | None, db: str, cell_id: str, host: str, port: int) -> None:
+def run(
+    genome: str | None, db: str, cell_id: str, scorer_url: str | None, step_log: str | None, host: str, port: int
+) -> None:
     """Launch a cell as a local API process (the process is its body)."""
     import uvicorn
 
     from amoeba.server import create_app
 
-    uvicorn.run(create_app(genome_path=genome, db_path=db, cell_id=cell_id), host=host, port=port)
+    app = create_app(genome_path=genome, db_path=db, cell_id=cell_id, scorer_url=scorer_url, step_log_path=step_log)
+    uvicorn.run(app, host=host, port=port)
 
 
 @main.command()
 @click.argument("text")
+@click.option("--h-true", type=float, help="True entropy of this observation in bits (for excess surprise).")
 @click.option(
     "--affordance", "-a", "affordances", multiple=True, metavar="NAME[:DESCRIPTION]", help="An afforded action (repeatable)."
 )
 @URL
-def step(text: str, affordances: tuple[str, ...], url: str) -> None:
+def step(text: str, h_true: float | None, affordances: tuple[str, ...], url: str) -> None:
     """Send one observation to a running cell."""
     from amoeba.client import Client
 
@@ -60,7 +66,7 @@ def step(text: str, affordances: tuple[str, ...], url: str) -> None:
         name, _, desc = a.partition(":")
         specs.append({"name": name.strip(), "description": desc.strip()})
     with Client(url) as client:
-        _print(_call(client.step, text, specs))
+        _print(_call(client.step, text, specs, h_true))
 
 
 @main.command()
