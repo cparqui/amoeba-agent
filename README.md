@@ -47,6 +47,19 @@ uv run amoeba model food
 uv run amoeba state
 ```
 
+### Benchmarking cells
+
+Run N concurrent cells (one process each) on a calibration stream and get one results JSON with per-cell RSS,
+SQLite disk bytes and per-stage latency percentiles. Schema: [docs/bench-results.md](docs/bench-results.md).
+
+```bash
+uv run python -m amoeba_environments.bench --cells 4 --stream random --steps 200 \
+    --base-url http://127.0.0.1:8080/v1 --scorer-url http://127.0.0.1:8080 --out bench.json
+```
+
+`--stream` is `deterministic`, `random` or a path to a JSONL stream (`{"text": ..., "h_true": ...}` per line). Omit
+`--scorer-url` to skip surprise scoring. `--workdir DIR` keeps the cell databases (and, with `--step-logs`, step logs).
+
 To use another server or model per stage, copy `src/amoeba/genome.default.yaml`, edit its
 `base_url` or `models` section, and pass it with `--genome`.
 
@@ -61,6 +74,7 @@ src/amoeba/           core library
   cli.py              the `amoeba` command
 environments/         workspace package: environments that embody cells
   src/amoeba_environments/line.py    1-D line with food: loop smoke test and timings
+  src/amoeba_environments/bench.py   benchmark harness: N concurrent cells, RSS/disk/latency JSON
   src/amoeba_environments/petri/     petri dish (placeholder)
 experiments/          standalone experiments from the research agenda
   common/             shared infra: llama.cpp server lifecycle, provenance, MLflow tracking
