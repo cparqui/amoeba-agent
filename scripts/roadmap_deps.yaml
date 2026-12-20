@@ -13,6 +13,10 @@ series:
 # Experiments that do NOT wait for their phase's build epic.
 no_build_dep: [A0.0.1, A0.0.2, A6.1, A6.2]
 
+# Cost estimates written into each epic's campaign block. Defaults: gpu_h 2.0 per experiment, build_h 2.0 per
+# P-phase build epic. List an id here to override (keyed by roadmap id; the value is gpu_h, or build_h for P ids).
+costs: {}
+
 # Phase to rank Track B experiments in ("Runs alongside" in docs/roadmap.md).
 rphase:
   B0: 0
