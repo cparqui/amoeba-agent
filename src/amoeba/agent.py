@@ -4,9 +4,9 @@ This module has no web-framework dependencies. `server.py` wraps it for HTTP;
 environments may also import `Agent` directly and run it in-process.
 
 v0 scope: perceive -> model -> decide -> act with a relational world model.
-Surprise scoring is deferred: `StepResult.surprise` is always None for now, and
-the cell keeps the rendered decision context of its last step as the hook the
-scorer will use later.
+Surprise is scored when the cell has a `Scorer`: the observation's content tokens
+are scored with and without the cell's world model in context (see `Agent._surprise`).
+An optional `StepLog` appends one JSON line per step (schema: docs/step-log.md).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 import re
 import sqlite3
 import time
@@ -46,6 +47,9 @@ class Observation(BaseModel):
 
     text: str
     affordances: list[ActionSpec] = Field(default_factory=list)
+    # True entropy of this observation in bits, when the environment knows it.
+    # Used only to compute SurpriseReport.excess; never shown to the model.
+    h_true: float | None = None
 
 
 class Action(BaseModel):
@@ -56,12 +60,18 @@ class Action(BaseModel):
 
 
 class SurpriseReport(BaseModel):
-    """How well the cell predicted the observation it just received (deferred)."""
+    """How well the cell predicted the observation it just received.
+
+    All quantities are in bits over the observation's content tokens.
+    `model_value = bits_without_model - bits_with_model` (positive: the world model helped);
+    `excess = bits_with_model - H_true` when the environment supplied `h_true`.
+    """
 
     bits_with_model: float | None = None
     bits_without_model: float | None = None
     model_value: float | None = None
     excess: float | None = None
+    content_tokens: int | None = None
 
 
 class Usage(BaseModel):
@@ -554,14 +564,123 @@ class Router:
 
 
 # --------------------------------------------------------------------------- #
-# Scoring (deferred: surprise is not computed in v0)
+# Scoring
 # --------------------------------------------------------------------------- #
 
 
-class Scorer(Protocol):
-    """Scores the negative log-likelihood of a target given a context."""
+class ScoreError(RuntimeError):
+    """The scoring server failed or returned something unusable."""
 
-    async def nll(self, context: str, target: str) -> float: ...
+
+class ScoreResult(BaseModel):
+    """Surprise of a target string, counting content tokens only."""
+
+    bits: float
+    tokens: int
+
+
+class Scorer(Protocol):
+    """Scores the surprise of `target` given `context`.
+
+    Only tokens belonging to `target` count; the context (templates, world model)
+    conditions the model but contributes no bits.
+    """
+
+    async def score(self, context: str, target: str) -> ScoreResult: ...
+
+
+def _token_logprobs(data: dict[str, Any]) -> list[tuple[str, float | None]]:
+    """Extract (token text, logprob) pairs from a llama.cpp or OpenAI-style reply."""
+    lp = (data.get("choices") or [{}])[0].get("logprobs") if "choices" in data else None
+    if lp and lp.get("tokens") is not None:  # OpenAI /v1/completions echo format
+        return list(zip(lp["tokens"], lp["token_logprobs"], strict=True))
+    probs = data.get("prompt_probabilities") or data.get("completion_probabilities")
+    if probs is not None:  # llama.cpp /completion: one entry per prompt token
+        return [(p.get("token", p.get("content", "")), p.get("logprob")) for p in probs]
+    raise ScoreError("reply carries no per-token logprobs")
+
+
+class LlamaScorer:
+    """Scores text with a llama.cpp server's prompt log-probabilities.
+
+    Sends `context + target` as one prompt with no generation, reads per-token
+    logprobs, and keeps only tokens that overlap `target` (content-token
+    masking by character offset, so template and world-model tokens never count; a token
+    straddling the boundary counts, and the scoring prefix ends in a newline to make that rare).
+    Tries `/completion` first and falls back to `/v1/completions` with `echo`.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 120.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._http = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport)
+        self._route: str | None = None  # remembered after the first successful call
+
+    async def _fetch(self, prompt: str) -> dict[str, Any]:
+        routes = {
+            "/completion": {"prompt": prompt, "n_predict": 0, "n_probs": 1, "cache_prompt": True},
+            "/v1/completions": {"prompt": prompt, "max_tokens": 0, "echo": True, "logprobs": 0},
+        }
+        order = [self._route] if self._route else list(routes)
+        last: Exception | None = None
+        for path in order:
+            try:
+                resp = await self._http.post(path, json=routes[path])
+            except httpx.HTTPError as exc:
+                raise ScoreError(f"scorer unreachable: {exc}") from exc
+            if resp.status_code in (400, 404, 405, 501):  # route or option unsupported: try the next
+                last = ScoreError(f"{path}: HTTP {resp.status_code}")
+                continue
+            try:
+                resp.raise_for_status()
+                data = resp.json()
+                _token_logprobs(data)
+            except (httpx.HTTPError, ValueError, ScoreError) as exc:
+                last = exc
+                continue
+            self._route = path
+            return data
+        raise ScoreError(f"no scoring route worked: {last}")
+
+    async def score(self, context: str, target: str) -> ScoreResult:
+        data = await self._fetch(context + target)
+        pos = 0
+        nats = 0.0
+        count = 0
+        for text, logprob in _token_logprobs(data):
+            pos += len(text)
+            if pos <= len(context) or logprob is None:
+                continue  # wholly template/context token, or the unconditioned first token
+            nats -= logprob
+            count += 1
+        if pos < len(context) + len(target):
+            raise ScoreError("token texts do not cover the prompt")
+        return ScoreResult(bits=nats / math.log(2), tokens=count)
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+
+# --------------------------------------------------------------------------- #
+# Step log
+# --------------------------------------------------------------------------- #
+
+STEP_LOG_SCHEMA_VERSION = 1
+
+
+class StepLog:
+    """Appends one JSON object per step to a JSONL file (schema: docs/step-log.md)."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(self, record: dict[str, Any]) -> None:
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
 # --------------------------------------------------------------------------- #
@@ -588,6 +707,35 @@ def _render_percept(percept: Percept, entity_ids: list[str]) -> str:
     return "\n".join(lines) or "(empty)"
 
 
+def _score_context(relations: list[Relation]) -> str:
+    """Prompt prefix for scoring; identical scaffold with and without the model, so only the relations differ."""
+    return f"World model:\n{_render_relations(relations)}\n\nObservation:\n"
+
+
+def _log_record(cell_id: str, observation: Observation, percept: Percept, ops: list[RelationOp], r: StepResult) -> dict[str, Any]:
+    """One step-log line (schema: docs/step-log.md)."""
+    return {
+        "schema_version": STEP_LOG_SCHEMA_VERSION,
+        "ts": time.time(),
+        "cell_id": cell_id,
+        "step": r.step,
+        "observation": {
+            "text": observation.text,
+            "affordances": [a.name for a in observation.affordances],
+            "h_true": observation.h_true,
+        },
+        "percept": percept.model_dump(),
+        "ops": [o.model_dump() for o in ops],
+        "ops_applied": r.ops_applied,
+        "surprise": r.surprise.model_dump() if r.surprise else None,
+        "action": r.action.model_dump(),
+        "action_fallback": r.action_fallback,
+        "timings_ms": r.timings_ms,
+        "usage": {k: u.model_dump() for k, u in r.usage.items()},
+        "context": r.context.model_dump(),
+    }
+
+
 class Agent:
     """A single Amoeba cell running the perceive-model-decide-act loop."""
 
@@ -598,16 +746,18 @@ class Agent:
         llm: LLM | None = None,
         scorer: Scorer | None = None,
         cell_id: str = "cell",
+        step_log: StepLog | None = None,
     ) -> None:
         self.genome = genome
         self.store = store
         self.llm: LLM = llm or Router(genome.base_url)
         self.scorer = scorer
+        self.step_log = step_log
         self.cell_id = cell_id
         self.program = "default"
         self.steps = 0
         self.last_result: StepResult | None = None
-        self._last_context: str | None = None  # hook for surprise scoring
+        self._last_context: str | None = None  # rendered decision context of the last step
         self._lock = asyncio.Lock()
 
     @classmethod
@@ -617,9 +767,21 @@ class Agent:
         db_path: str | Path = ":memory:",
         cell_id: str = "cell",
         llm: LLM | None = None,
+        scorer_url: str | None = None,
+        step_log_path: str | Path | None = None,
     ) -> Agent:
-        """Build a cell from a genome file and a database path."""
-        return cls(Genome.load(genome_path), Store(db_path), llm=llm, cell_id=cell_id)
+        """Build a cell from a genome file and a database path.
+
+        `scorer_url` (a llama.cpp server) enables surprise scoring; `step_log_path` enables the JSONL step log.
+        """
+        return cls(
+            Genome.load(genome_path),
+            Store(db_path),
+            llm=llm,
+            scorer=LlamaScorer(scorer_url) if scorer_url else None,
+            cell_id=cell_id,
+            step_log=StepLog(step_log_path) if step_log_path else None,
+        )
 
     @property
     def expressed(self) -> Program:
@@ -646,6 +808,11 @@ class Agent:
             before = self.store.neighborhood(focus, params.hops, params.max_relations_in_context)
             timings["retrieve"] = _ms(t)
 
+            # Score before the update: the cell is predicting this observation from what it knew.
+            t = time.perf_counter()
+            surprise = await self._surprise(observation, before)
+            timings["score"] = _ms(t)
+
             t = time.perf_counter()
             ops, usage["model"] = await self.model(percept, focus, before)
             timings["model"] = _ms(t)
@@ -670,7 +837,7 @@ class Agent:
                 step=n,
                 action=action,
                 action_fallback=fallback,
-                surprise=None,
+                surprise=surprise,
                 ops_applied=applied,
                 timings_ms=timings,
                 usage=usage,
@@ -683,7 +850,30 @@ class Agent:
                 ),
             )
             self.last_result = result
+            if self.step_log:
+                self.step_log.write(_log_record(self.cell_id, observation, percept, ops, result))
             return result
+
+    async def _surprise(self, observation: Observation, relations: list[Relation]) -> SurpriseReport | None:
+        """Bits to predict the observation with and without the world model in context."""
+        if self.scorer is None:
+            return None
+        try:
+            with_model, without_model = await asyncio.gather(
+                self.scorer.score(_score_context(relations), observation.text),
+                self.scorer.score(_score_context([]), observation.text),
+            )
+        except (ScoreError, httpx.HTTPError):
+            return None  # a flaky scorer must not stop the cell; the gap shows in the log
+        report = SurpriseReport(
+            bits_with_model=with_model.bits,
+            bits_without_model=without_model.bits,
+            model_value=without_model.bits - with_model.bits,
+            content_tokens=with_model.tokens,
+        )
+        if observation.h_true is not None:
+            report.excess = with_model.bits - observation.h_true
+        return report
 
     async def _call(self, stage: str, schema: type[T], **values: Any) -> tuple[T, Usage, str]:
         program = self.expressed
