@@ -7,7 +7,9 @@
 Idempotent: an epic is identified by its `roadmap:<ID>` label; existing ones are left alone (ids in labels use hyphens: A0-0-1) (changed roadmap text
 is reported, not overwritten) and missing dependencies are added. Labels written, which the heliograph campaign
 layer reads: initiative:<slug>, kind:experiment|build, track:A|B, rphase:<n>, roadmap:<ID>, repo:<name>,
-needs:charter (experiment without a series yet), needs:plan (build epic without leaf tasks). Hand-maintained inputs live in scripts/roadmap_deps.yaml.
+needs:charter (experiment without a series yet), needs:plan (build epic without leaf tasks).
+Each needs:charter experiment epic also gets a child task `Draft charter for <id>` (labels role:researcher, repo:amoeba-lab,
+phase:charter, charter:<id>; description quotes goal, exit criteria, stop rules and datasets verbatim). The needs:charter label stays. Hand-maintained inputs live in scripts/roadmap_deps.yaml.
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ class Epic:
     needs: list[str] = field(default_factory=list)
     needs_charter: bool = False
     needs_plan: bool = False
+    charter: dict[str, str] = field(default_factory=dict)   # goal / exit / stop / data, quoted verbatim from the docs
 
     @property
     def labels(self) -> list[str]:
@@ -88,9 +91,12 @@ def parse_roadmap(text: str) -> tuple[list[dict], list[dict]]:
                 e = re.match(r"^(A\d+(?:\.\d+)+)\s+(.*)$", item)
                 if e:
                     title, _, rest = e[2].partition(":")
+                    goal, exit_ = title.strip(), rest.strip()
                     if not rest or len(title) > 110:
                         title, rest = e[2][:100].rsplit(" ", 1)[0], e[2]
-                    exps.append({"id": e[1], "phase": cur["n"], "title": title.strip(), "text": e[2].strip()})
+                        goal, exit_ = e[2].strip(), e[2].strip()
+                    exps.append({"id": e[1], "phase": cur["n"], "title": title.strip(), "text": e[2].strip(),
+                                 "goal": goal, "exit": exit_})
             elif section == "Deliverables":
                 cur["deliverables"].append(item)
             else:
@@ -108,6 +114,31 @@ def parse_track_b(text: str) -> list[dict]:
         if len(cells) >= 4:
             out.append({"id": m[1], "question": cells[0], "setup": cells[1], "pass": cells[2], "counterpart": cells[3]})
     return out
+
+
+def parse_gates(text: str) -> dict[str, list[str]]:
+    """Decision-gate rows of docs/custom-models-track.md, verbatim, keyed by every Bn named in the gate cell.
+    Continuation rows (empty Gate cell) belong to the gate above."""
+    out: dict[str, list[str]] = {}
+    ids: list[str] = []
+    in_table = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_table = line.strip() == "## Decision gates"
+            continue
+        if not in_table or not line.startswith("|") or re.match(r"^\|[\s\-|]+\|\s*$", line) or line.startswith("| Gate"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        if cells[0]:
+            ids = re.findall(r"B\d+", cells[0])
+        for i in ids:
+            out.setdefault(i, []).append(f"{cells[0] or '(same gate)'}: {cells[1]} -> {cells[2]}")
+    return out
+
+
+NOT_STATED = "Not stated in the roadmap entry."
 
 
 # ---------------------------------------------------------------- plan
@@ -135,7 +166,10 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
             needs.append(f"P{e['phase']}")
         epics.append(Epic(e["id"], f"{e['id']} {e['title']}", "experiment", "A", e["phase"], "\n".join(body),
                           "amoeba-lab", series=series.get(e["id"]), needs=needs,
-                          needs_charter=e["id"] not in series))
+                          needs_charter=e["id"] not in series,
+                          charter={"goal": e["goal"], "exit": e["exit"], "stop": NOT_STATED, "data": NOT_STATED,
+                                   "source": "docs/roadmap.md, Phase %d exit criteria" % e["phase"]}))
+    gates = parse_gates(track_text)
     rph = cfg.get("rphase") or {}
     for b in parse_track_b(track_text):
         body = [f"**Question.** {b['question']}", "", f"**Setup.** {b['setup']}", "", f"**Pass criteria.** {b['pass']}", "",
@@ -144,7 +178,10 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
             body += ["", "## Notes", str(notes[b["id"]]).strip()]
         epics.append(Epic(b["id"], f"{b['id']} {b['question']}", "experiment", "B", int(rph.get(b["id"], 99)),
                           "\n".join(body), "amoeba-lab", series=series.get(b["id"]),
-                          needs=list(cfg.get("needs", {}).get(b["id"], [])), needs_charter=b["id"] not in series))
+                          needs=list(cfg.get("needs", {}).get(b["id"], [])), needs_charter=b["id"] not in series,
+                          charter={"goal": b["question"], "exit": b["pass"],
+                                   "stop": "\n".join(gates.get(b["id"], [])) or NOT_STATED,
+                                   "data": b["setup"], "source": "docs/custom-models-track.md, Experiments and Decision gates"}))
     ids = {e.rid for e in epics}
     for e in epics:
         for n in e.needs:
@@ -179,11 +216,43 @@ def existing(br: Callable[..., Any], initiative: str) -> dict[str, dict]:
     return out
 
 
-def plan(epics: list[Epic], have: dict[str, dict]) -> dict:
+def charter_title(rid: str) -> str:
+    return f"Draft charter for {rid}"
+
+
+def charter_description(e: Epic) -> str:
+    c = e.charter
+    q = lambda t: "\n".join("> " + ln for ln in t.splitlines())
+    return "\n".join([
+        f"Draft the charter (goals.yaml, scorer, gold data) for roadmap experiment {e.rid}. "
+        f"The sections below quote {c['source']} verbatim; do not paraphrase them.", "",
+        "## Goal", q(c["goal"]), "", "## Exit criteria", q(c["exit"]), "",
+        "## Stop rules", q(c["stop"]), "", "## Datasets", q(c["data"]), ""])
+
+
+def existing_charters(br: Callable[..., Any], initiative: str) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for status in ("open", "in_progress", "blocked", "ready_for_merge", "closed"):
+        r = br("list", "--type", "task", "--label", f"initiative:{initiative}", "--status", status, "--limit", "0")
+        for i in (r or {}).get("issues", []):
+            for lb in i.get("labels") or []:
+                if lb.startswith("charter:"):
+                    out[lb[len("charter:"):]] = i
+    return out
+
+
+def charter_targets(epics: list[Epic], have: dict[str, dict]) -> list[Epic]:
+    """Experiment epics that carry needs:charter (new ones, or existing ones that still have the label in beads)."""
+    return [e for e in epics if e.needs_charter and e.kind == "experiment"
+            and (lab(e.rid) not in have or "needs:charter" in (have[lab(e.rid)].get("labels") or []))]
+
+
+def plan(epics: list[Epic], have: dict[str, dict], charters: list[Epic] | None = None) -> dict:
     return {"create": [e.rid for e in epics if lab(e.rid) not in have],
             "exists": [e.rid for e in epics if lab(e.rid) in have],
             "changed": [e.rid for e in epics if lab(e.rid) in have and (have[lab(e.rid)].get("title") != e.title)],
-            "edges": [(e.rid, n) for e in epics for n in e.needs]}
+            "edges": [(e.rid, n) for e in epics for n in e.needs],
+            "charters": [e.rid for e in (charters or [])]}
 
 
 def apply(epics: list[Epic], cfg: dict, br: Callable[..., Any], actor: str = "roadmap-import") -> dict:
@@ -207,7 +276,16 @@ def apply(epics: list[Epic], cfg: dict, br: Callable[..., Any], actor: str = "ro
             if ids[n] not in wired:
                 br("dep", "add", ids[e.rid], ids[n], "--actor", actor)
                 added.append((e.rid, n))
-    return {"created": created, "edges_added": added, "ids": ids}
+    have_ch = existing_charters(br, init)
+    charters = []
+    for e in charter_targets(epics, have):
+        if lab(e.rid) in have_ch:
+            continue
+        br("create", charter_title(e.rid), "--type", "task", "--priority", "2", "--parent", ids[e.rid],
+           "--labels", f"initiative:{init},role:researcher,repo:amoeba-lab,phase:charter,charter:{lab(e.rid)}",
+           "--description", charter_description(e), "--actor", actor)
+        charters.append(e.rid)
+    return {"created": created, "edges_added": added, "ids": ids, "charters_created": charters}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -220,8 +298,11 @@ def main(argv: list[str] | None = None) -> int:
     epics = build_epics((DOCS / "roadmap.md").read_text(), (DOCS / "custom-models-track.md").read_text(), cfg)
     br = make_br(Path(a.meta))
     have = existing(br, cfg["initiative"])
-    pl = plan(epics, have)
+    have_ch = existing_charters(br, cfg["initiative"])
+    todo_ch = [e for e in charter_targets(epics, have) if lab(e.rid) not in have_ch]
+    pl = plan(epics, have, todo_ch)
     print(f"{len(epics)} roadmap epics: {len(pl['create'])} to create, {len(pl['exists'])} exist, {len(pl['edges'])} dependency edges")
+    print(f"{len(pl['charters'])} charter tasks to create ({len(have_ch)} exist)")
     for e in epics:
         tag = "exists" if lab(e.rid) in have else "create"
         flags = ("series=" + e.series) if e.series else ("needs:charter" if e.kind == "experiment" else "needs /plan")
@@ -230,7 +311,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  note: roadmap title for {rid} differs from beads (not overwritten)")
     if a.apply:
         res = apply(epics, cfg, br)
-        print(f"created {len(res['created'])} epics, added {len(res['edges_added'])} dependency edges")
+        print(f"created {len(res['created'])} epics, added {len(res['edges_added'])} dependency edges, "
+              f"created {len(res['charters_created'])} charter tasks")
     else:
         print("dry run: re-run with --apply to write to beads")
     return 0
