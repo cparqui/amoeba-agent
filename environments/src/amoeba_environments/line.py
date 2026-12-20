@@ -14,7 +14,9 @@ import random
 import statistics
 from dataclasses import dataclass, field
 
-from amoeba import ActionSpec, Agent, Genome, Observation, StepResult, Store
+from amoeba import ActionSpec, Agent, Genome, StepResult, Store
+
+from amoeba_environments.base import EnvObservation
 
 AFFORDANCES = [
     ActionSpec(name="move_left", description="move one cell left (costs 1 energy)"),
@@ -46,14 +48,14 @@ class LineWorld:
     def alive(self) -> bool:
         return self.energy > 0
 
-    def observe(self, last_event: str = "") -> Observation:
+    def observe(self, last_event: str = "") -> EnvObservation:
         if self.food == self.position:
             smell = "There is food right here."
         else:
             side = "right" if self.food > self.position else "left"
             smell = f"You smell food to your {side}, {abs(self.food - self.position)} cells away."
         text = f"{last_event} You are at position {self.position} of {self.size - 1}. {smell} Energy: {self.energy}."
-        return Observation(text=text.strip(), affordances=AFFORDANCES)
+        return EnvObservation(text=text.strip(), affordances=AFFORDANCES, h_true=None)
 
     def apply(self, action: str) -> str:
         """Advance the world by one action; returns a short event description."""
