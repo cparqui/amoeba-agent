@@ -8,6 +8,12 @@ Hidden rule (never stated to the cell): food of colour `rule_color` yields
 `gain * rule_factor` energy instead of `gain`. The rule lives in `PetriConfig`
 so Phase 1 variants (more rules) can extend it.
 
+Optional mid-stream rule flip (off by default): set both `flip_step` and
+`flip_factor` and every action from world step `flip_step` on uses
+`flip_factor` in place of `rule_factor`. World steps count `apply` calls from 0.
+The step and the flip are never written into observations. `reset()` returns the
+world to its seeded initial state, and with it the original rule.
+
 H_true per observation is the entropy (bits) of the random draws made while
 producing it, given the prior state and the action (expectation over draws,
 not the realised surprisal):
@@ -56,6 +62,8 @@ class PetriConfig:
     colors: dict[str, float] = field(default_factory=lambda: {"red": 0.5, "green": 0.5})
     rule_color: str = "red"
     rule_factor: float = 0.5
+    flip_step: int | None = None
+    flip_factor: float | None = None
 
     def __post_init__(self) -> None:
         if self.width * self.height < 2:
@@ -64,6 +72,10 @@ class PetriConfig:
             raise ValueError("colour probabilities must sum to 1")
         if self.rule_color not in self.colors:
             raise ValueError(f"rule_color {self.rule_color!r} not in colors")
+        if (self.flip_step is None) != (self.flip_factor is None):
+            raise ValueError("flip_step and flip_factor must be set together")
+        if self.flip_step is not None and self.flip_step < 0:
+            raise ValueError("flip_step must be >= 0")
 
     @property
     def color_entropy(self) -> float:
@@ -80,7 +92,13 @@ class PetriWorld:
 
     def __init__(self, config: PetriConfig | None = None, seed: int = 0) -> None:
         self.config = config or PetriConfig()
-        self.rng = random.Random(seed)
+        self.seed = seed
+        self.reset()
+
+    def reset(self) -> None:
+        """Restore the seeded initial state, including the original rule."""
+        self.rng = random.Random(self.seed)
+        self.steps = 0  # number of actions applied so far
         c = self.config
         self.x, self.y = c.width // 2, c.height // 2
         self.energy = c.energy
@@ -88,6 +106,14 @@ class PetriWorld:
         self.food_color = ""
         self._spawn()
         self.h_true: float = c.spawn_entropy  # entropy of the initial draw
+
+    @property
+    def rule_factor(self) -> float:
+        """Factor in force for the next action."""
+        c = self.config
+        if c.flip_step is not None and self.steps >= c.flip_step:
+            return c.flip_factor
+        return c.rule_factor
 
     @property
     def alive(self) -> bool:
@@ -109,6 +135,8 @@ class PetriWorld:
 
     def apply(self, action: str) -> str:
         c = self.config
+        rule_factor = self.rule_factor
+        self.steps += 1
         if action in _MOVES:
             self.energy -= 1
             self.h_true = binary_entropy(c.slip)
@@ -122,7 +150,7 @@ class PetriWorld:
             return "You bumped into the edge."
         if action == "eat":
             if (self.x, self.y) == self.food:
-                factor = c.rule_factor if self.food_color == c.rule_color else 1.0
+                factor = rule_factor if self.food_color == c.rule_color else 1.0
                 self.energy += round(c.gain * factor)
                 eaten = self.food_color
                 self._spawn()
