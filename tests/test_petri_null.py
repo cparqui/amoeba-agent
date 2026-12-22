@@ -111,3 +111,57 @@ def test_line_conforms_with_h_true_none() -> None:
     assert isinstance(w, Environment) and isinstance(PetriWorld(), Environment)
     assert isinstance(NullEnv(deterministic_stream(1)), Environment)
     assert w.observe().h_true is None
+
+
+def _eat_red(w: PetriWorld) -> int:
+    """Put red food under the cell, eat it, and return the energy gained."""
+    w.food, w.food_color = (w.x, w.y), "red"
+    before = w.energy
+    w.apply("eat")
+    return w.energy - before
+
+
+FLIP = PetriConfig(rule_factor=0.5, flip_step=1000, flip_factor=2.0)
+
+
+def test_petri_rule_flips_at_step_and_reset_restores_it() -> None:
+    w = PetriWorld(FLIP, seed=0)
+    gains = [_eat_red(w) for _ in range(2000)]  # world steps 0..1999
+    assert gains == [4] * 1000 + [16] * 1000
+    w.reset()
+    assert w.rule_factor == 0.5
+    assert _eat_red(w) == 4
+    assert FLIP.rule_factor == 0.5
+
+
+def test_petri_flip_is_reproducible_and_reset_replays() -> None:
+    cfg = PetriConfig(energy=100, flip_step=5, flip_factor=2.0)
+
+    def play(w: PetriWorld) -> list[tuple[str, float | None]]:
+        out = []
+        for a in ACTIONS:
+            ev = w.apply(a)
+            o = w.observe(ev)
+            out.append((o.text, o.h_true))
+        return out
+
+    w = PetriWorld(cfg, seed=3)
+    first = play(w)
+    assert first == play(PetriWorld(cfg, seed=3))
+    w.reset()
+    assert play(w) == first
+
+
+def test_petri_flip_step_not_observable() -> None:
+    plain = PetriWorld(seed=3)
+    flipping = PetriWorld(PetriConfig(flip_step=2, flip_factor=2.0), seed=3)
+    for _ in range(5):  # no food eaten, so only the hidden rule differs
+        assert plain.observe() == flipping.observe()
+        plain.apply("nothing")
+        flipping.apply("nothing")
+
+
+@pytest.mark.parametrize("kwargs", [{"flip_step": 5}, {"flip_factor": 2.0}, {"flip_step": -1, "flip_factor": 2.0}])
+def test_petri_flip_config_validation(kwargs: dict) -> None:
+    with pytest.raises(ValueError):
+        PetriConfig(**kwargs)
