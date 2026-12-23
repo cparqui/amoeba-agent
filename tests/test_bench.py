@@ -42,10 +42,13 @@ class FakeServer(BaseHTTPRequestHandler):
             name = body["response_format"]["json_schema"]["name"]
             msg = {"content": OUTPUTS[name]}
             self._reply(200, {"choices": [{"message": msg}], "usage": {"prompt_tokens": 5, "completion_tokens": 3}})
+        elif self.path == "/tokenize":
+            toks = [{"id": i, "piece": t} for i, t in enumerate(tokenize(body["content"]), start=1)]
+            bos = [{"id": 0, "piece": "<s>"}] if body["add_special"] else []
+            self._reply(200, {"tokens": bos + toks})
         elif self.path == "/completion":
-            toks = tokenize(body["prompt"])
-            lps = [None] + [-1.0] * (len(toks) - 1)
-            self._reply(200, {"prompt_probabilities": [{"token": t, "logprob": lp} for t, lp in zip(toks, lps)]})
+            token = body["logit_bias"][0][0]
+            self._reply(200, {"completion_probabilities": [{"id": token, "logprob": -1.0}]})
         else:
             self._reply(404, {"error": "not found"})
 

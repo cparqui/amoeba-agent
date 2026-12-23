@@ -590,24 +590,32 @@ class Scorer(Protocol):
 
 
 def _token_logprobs(data: dict[str, Any]) -> list[tuple[str, float | None]]:
-    """Extract (token text, logprob) pairs from a llama.cpp or OpenAI-style reply."""
-    lp = (data.get("choices") or [{}])[0].get("logprobs") if "choices" in data else None
-    if lp and lp.get("tokens") is not None:  # OpenAI /v1/completions echo format
+    """Extract (token text, logprob) pairs from an OpenAI-style `echo` reply."""
+    lp = (data.get("choices") or [{}])[0].get("logprobs")
+    if lp and lp.get("tokens") is not None:
         return list(zip(lp["tokens"], lp["token_logprobs"], strict=True))
-    probs = data.get("prompt_probabilities") or data.get("completion_probabilities")
-    if probs is not None:  # llama.cpp /completion: one entry per prompt token
-        return [(p.get("token", p.get("content", "")), p.get("logprob")) for p in probs]
     raise ScoreError("reply carries no per-token logprobs")
 
 
-class LlamaScorer:
-    """Scores text with a llama.cpp server's prompt log-probabilities.
+def _piece_bytes(piece: str | list[int]) -> bytes:
+    """llama.cpp sends a token piece as a string, or as byte values when it splits a character."""
+    return piece.encode() if isinstance(piece, str) else bytes(piece)
 
-    Sends `context + target` as one prompt with no generation, reads per-token
-    logprobs, and keeps only tokens that overlap `target` (content-token
-    masking by character offset, so template and world-model tokens never count; a token
-    straddling the boundary counts, and the scoring prefix ends in a newline to make that rare).
-    Tries `/completion` first and falls back to `/v1/completions` with `echo`.
+
+class LlamaScorer:
+    """Scores text with a model server's prompt log-probabilities.
+
+    Keeps only tokens that overlap `target` (content-token masking by offset, so template
+    and world-model tokens never count; a token straddling the boundary counts, and the
+    scoring prefix ends in a newline to make that rare).
+
+    llama.cpp does not report log-probabilities for prompt tokens, so they are replayed:
+    tokenize `context + target`, then for each target token send the ids before it, ask for
+    one token and force the real one with `logit_bias`. The reported logprob is taken from
+    the unbiased distribution. A token that splits a character gets no logprob that way
+    (the server holds back incomplete UTF-8), so for those a whole filler token is forced
+    and the real token is read from the full distribution. Servers without `/tokenize` are
+    scored with one `/v1/completions` `echo` request.
     """
 
     def __init__(
@@ -617,48 +625,100 @@ class LlamaScorer:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._http = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport)
-        self._route: str | None = None  # remembered after the first successful call
+        self._echo = False  # set once the server turns out to have no /tokenize
 
-    async def _fetch(self, prompt: str) -> dict[str, Any]:
-        routes = {
-            "/completion": {"prompt": prompt, "n_predict": 0, "n_probs": 1, "cache_prompt": True},
-            "/v1/completions": {"prompt": prompt, "max_tokens": 0, "echo": True, "logprobs": 0},
+    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        try:
+            return await self._http.post(path, json=body)
+        except httpx.HTTPError as exc:
+            raise ScoreError(f"scorer unreachable: {exc}") from exc
+
+    @staticmethod
+    def _json(path: str, resp: httpx.Response) -> dict[str, Any]:
+        try:
+            resp.raise_for_status()
+            return resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ScoreError(f"{path}: {exc}") from exc
+
+    async def _tokenize(self, prompt: str, add_special: bool) -> list[dict[str, Any]] | None:
+        """Tokens with their pieces, or None if the server has no `/tokenize`."""
+        body = {"content": prompt, "add_special": add_special, "with_pieces": True}
+        resp = await self._post("/tokenize", body)
+        if resp.status_code in (404, 405, 501):
+            return None
+        return self._json("/tokenize", resp).get("tokens", [])
+
+    async def _replay(self, prefix: list[int], token: int, filler: int | None = None) -> float:
+        """Log-probability of `token` following the token ids `prefix`.
+
+        With `filler`, that token is generated instead and `token` is looked up in the
+        distribution over the whole vocabulary.
+        """
+        forced = token if filler is None else filler
+        body = {
+            "prompt": prefix,
+            "n_predict": 1,
+            "n_probs": 1 if filler is None else 1_000_000,  # the server caps this at the vocabulary
+            "temperature": 0,
+            "logit_bias": [[forced, 1e9]],
+            "cache_prompt": True,
         }
-        order = [self._route] if self._route else list(routes)
-        last: Exception | None = None
-        for path in order:
-            try:
-                resp = await self._http.post(path, json=routes[path])
-            except httpx.HTTPError as exc:
-                raise ScoreError(f"scorer unreachable: {exc}") from exc
-            if resp.status_code in (400, 404, 405, 501):  # route or option unsupported: try the next
-                last = ScoreError(f"{path}: HTTP {resp.status_code}")
-                continue
-            try:
-                resp.raise_for_status()
-                data = resp.json()
-                _token_logprobs(data)
-            except (httpx.HTTPError, ValueError, ScoreError) as exc:
-                last = exc
-                continue
-            self._route = path
-            return data
-        raise ScoreError(f"no scoring route worked: {last}")
+        data = self._json("/completion", await self._post("/completion", body))
+        probs = data.get("completion_probabilities") or [{}]
+        entries = [probs[0]] if filler is None else probs[0].get("top_logprobs", [])
+        for entry in entries:
+            if probs[0].get("id") == forced and entry.get("id") == token and entry.get("logprob") is not None:
+                return entry["logprob"]
+        raise ScoreError("server did not return the logprob of the forced token")
 
     async def score(self, context: str, target: str) -> ScoreResult:
-        data = await self._fetch(context + target)
+        prompt = context + target
+        tokens = None if self._echo else await self._tokenize(prompt, add_special=True)
+        if tokens is None:
+            self._echo = True
+            logprobs = await self._score_echo(context, target)
+        else:
+            logprobs = await self._score_replay(context, prompt, tokens)
+        return ScoreResult(bits=-sum(logprobs) / math.log(2), tokens=len(logprobs))
+
+    async def _score_replay(self, context: str, prompt: str, tokens: list[dict[str, Any]]) -> list[float]:
+        plain = await self._tokenize(prompt, add_special=False) or []
+        specials = len(tokens) - len(plain)  # leading BOS and the like: conditioning only
+        ids = [t["id"] for t in tokens]
+        pieces = [_piece_bytes(t["piece"]) for t in plain]
+        if specials < 0 or ids[specials:] != [t["id"] for t in plain] or b"".join(pieces) != prompt.encode():
+            raise ScoreError("token texts do not cover the prompt")
+        filler = None  # a whole token, looked up if the target splits a character
+        start = len(context.encode())
+        end = 0
+        logprobs = []
+        for index, piece in enumerate(pieces, start=specials):
+            end += len(piece)
+            if end <= start or index == 0:
+                continue  # wholly template/context token, or the unconditioned first token
+            partial = isinstance(plain[index - specials]["piece"], list)
+            if partial and filler is None:
+                newline = await self._tokenize("\n", add_special=False)
+                if not newline:
+                    raise ScoreError("/tokenize returned no filler token")
+                filler = newline[0]["id"]
+            logprobs.append(await self._replay(ids[:index], ids[index], filler if partial else None))
+        return logprobs
+
+    async def _score_echo(self, context: str, target: str) -> list[float]:
+        body = {"prompt": context + target, "max_tokens": 0, "echo": True, "logprobs": 0}
+        data = self._json("/v1/completions", await self._post("/v1/completions", body))
         pos = 0
-        nats = 0.0
-        count = 0
+        logprobs = []
         for text, logprob in _token_logprobs(data):
             pos += len(text)
             if pos <= len(context) or logprob is None:
-                continue  # wholly template/context token, or the unconditioned first token
-            nats -= logprob
-            count += 1
+                continue
+            logprobs.append(logprob)
         if pos < len(context) + len(target):
             raise ScoreError("token texts do not cover the prompt")
-        return ScoreResult(bits=nats / math.log(2), tokens=count)
+        return logprobs
 
     async def aclose(self) -> None:
         await self._http.aclose()
