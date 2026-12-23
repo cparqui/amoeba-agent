@@ -36,19 +36,58 @@ def tokenize(text: str) -> list[str]:
     return re.findall(r"\s*\S+|\s+", text)
 
 
-def fake_llama(*, routes=("/completion", "/v1/completions"), per_token: float = -1.0, calls: list | None = None):
-    """A llama.cpp stand-in: every token has logprob `per_token`, the first has none (no BOS)."""
+BOS = 0
+
+
+def fake_llama(*, routes=("/tokenize", "/completion"), per_token: float = -1.0, calls: list | None = None):
+    """A llama.cpp stand-in: `/completion` reports only the token it generates, never the prompt's.
+
+    Every token has logprob `per_token`. Token ids index `vocab`. `/v1/completions` is the
+    echo format of other OpenAI-style servers.
+    """
+    vocab: list[bytes] = [b"<s>"]
+
+    def encode(text: str) -> list[int]:
+        ids = []
+        for tok in tokenize(text):
+            raw = tok.encode()
+            # split non-ASCII tokens mid-character, as byte-level BPE does
+            for piece in [raw] if raw.isascii() else [raw[:-1], raw[-1:]]:
+                vocab.append(piece)
+                ids.append(len(vocab) - 1)
+        return ids
+
+    def piece(token_id: int) -> str | list[int]:
+        try:
+            return vocab[token_id].decode()
+        except UnicodeDecodeError:
+            return list(vocab[token_id])
+
+    cache: dict[str, list[int]] = {}  # same text, same ids
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
+        path = request.url.path
         if calls is not None:
-            calls.append((request.url.path, body))
-        if request.url.path not in routes:
+            calls.append((path, body))
+        if path not in routes:
             return httpx.Response(404, json={"error": "not found"})
+        if path == "/tokenize":
+            if body["content"] not in cache:
+                cache[body["content"]] = encode(body["content"])
+            ids = cache[body["content"]]
+            ids = [BOS, *ids] if body["add_special"] else ids
+            return httpx.Response(200, json={"tokens": [{"id": i, "piece": piece(i)} for i in ids]})
+        if path == "/completion":
+            forced = body["logit_bias"][0][0] if "logit_bias" in body else 1
+            if isinstance(piece(forced), list):  # incomplete UTF-8 is held back
+                return httpx.Response(200, json={"completion_probabilities": None})
+            prob = {"id": forced, "token": "?", "logprob": per_token}
+            if body["n_probs"] > 1:
+                prob["top_logprobs"] = [{"id": i, "logprob": per_token} for i in range(len(vocab))]
+            return httpx.Response(200, json={"completion_probabilities": [prob]})
         toks = tokenize(body["prompt"])
         lps = [None] + [per_token] * (len(toks) - 1)
-        if request.url.path == "/completion":
-            return httpx.Response(200, json={"prompt_probabilities": [{"token": t, "logprob": lp} for t, lp in zip(toks, lps)]})
         return httpx.Response(200, json={"choices": [{"logprobs": {"tokens": toks, "token_logprobs": lps}}]})
 
     return httpx.MockTransport(handler)
@@ -69,13 +108,45 @@ def test_scorer_masks_template_tokens() -> None:
     assert longer.bits == pytest.approx(result.bits)
 
 
+def test_scorer_replays_each_target_token() -> None:
+    calls: list = []
+    scorer = LlamaScorer("http://llama", transport=fake_llama(calls=calls))
+    assert run(scorer.score("Observation:\n", "a b")).tokens == 2
+    replays = [body for path, body in calls if path == "/completion"]
+    # ids before each target token (BOS first), with that token forced
+    assert [len(b["prompt"]) for b in replays] == [2, 3]
+    assert replays[0]["prompt"][0] == BOS
+    assert replays[1]["prompt"][-1] == replays[0]["logit_bias"][0][0]
+
+
+def test_scorer_covers_characters_split_across_tokens() -> None:
+    scorer = LlamaScorer("http://llama", transport=fake_llama())
+    result = run(scorer.score("W \u27c2\n", "\u6f22 \U0001f701 end"))
+    assert result.tokens == 5  # two pieces for each non-ASCII word, one for "end"
+    assert result.bits == pytest.approx(5 / LN2)
+
+
+def test_scorer_rejects_prompt_only_reply() -> None:
+    """A server that ignores the forced token must not have its own token's logprob counted."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/tokenize":
+            body = json.loads(request.content)
+            ids = [{"id": 5, "piece": body["content"]}]
+            return httpx.Response(200, json={"tokens": [{"id": 0, "piece": "<s>"}, *ids] if body["add_special"] else ids})
+        return httpx.Response(200, json={"completion_probabilities": [{"id": 9, "logprob": -1.0}]})
+
+    with pytest.raises(ScoreError, match="forced token"):
+        run(LlamaScorer("http://llama", transport=httpx.MockTransport(handler)).score("", "t"))
+
+
 def test_scorer_falls_back_to_v1_echo_and_remembers() -> None:
     calls: list = []
     scorer = LlamaScorer("http://llama", transport=fake_llama(routes=("/v1/completions",), calls=calls))
     assert run(scorer.score("Observation:\n", "a b")).tokens == 2
     run(scorer.score("Observation:\n", "a b"))
-    assert [p for p, _ in calls] == ["/completion", "/v1/completions", "/v1/completions"]
-    assert calls[1][1]["echo"] is True and calls[0][1]["n_predict"] == 0
+    assert [p for p, _ in calls] == ["/tokenize", "/v1/completions", "/v1/completions"]
+    assert calls[1][1]["echo"] is True
 
 
 def test_scorer_errors() -> None:
@@ -114,12 +185,20 @@ def test_step_fills_surprise_report() -> None:
 
 def test_model_value_uses_world_model_context() -> None:
     """With a LM that finds the observation cheaper when relations are present, the model has value."""
+    texts: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        prompt = json.loads(request.content)["prompt"]
-        lp = -0.5 if "(none yet)" not in prompt else -2.0
-        toks = tokenize(prompt)
-        return httpx.Response(200, json={"prompt_probabilities": [{"token": t, "logprob": lp} for t in toks]})
+        body = json.loads(request.content)
+        if request.url.path == "/tokenize":
+            # id i * 100 + j: word j of the i-th prompt
+            if body["content"] not in texts:
+                texts.append(body["content"])
+            base = texts.index(body["content"]) * 100
+            toks = [{"id": base + j, "piece": t} for j, t in enumerate(tokenize(body["content"]))]
+            return httpx.Response(200, json={"tokens": [{"id": -1, "piece": "<s>"}, *toks] if body["add_special"] else toks})
+        token = body["logit_bias"][0][0]
+        lp = -0.5 if "(none yet)" not in texts[token // 100] else -2.0
+        return httpx.Response(200, json={"completion_probabilities": [{"id": token, "logprob": lp}]})
 
     agent = make_agent(httpx.MockTransport(handler))
     run(agent.step(OBS))  # step 1: model is empty before the update
