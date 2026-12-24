@@ -23,9 +23,9 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
-import signal
 import socket
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -34,6 +34,8 @@ from typing import Any, Iterator
 
 import httpx
 from pydantic import BaseModel, Field, model_validator
+
+from . import watchdog
 
 LEGACY = ["llama-server"]
 UNIFIED = ["llama", "serve"]
@@ -182,26 +184,33 @@ def _props(url: str) -> dict[str, Any]:
     return {}
 
 
-def _stop(proc: subprocess.Popen, grace: float = 20.0) -> None:
-    if proc.poll() is not None:
-        return
+def _start_watchdog() -> subprocess.Popen:
+    """See `watchdog.py`. Closing its stdin without "done" makes it stop the server."""
+    return subprocess.Popen(
+        [sys.executable, "-I", "-S", watchdog.__file__],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        start_new_session=True,  # survives signals sent to our process group
+    )
+
+
+def _tell(guard: subprocess.Popen, line: str) -> None:
+    assert guard.stdin
     try:
-        os.killpg(proc.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        return
-    try:
-        proc.wait(timeout=grace)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.wait(timeout=10)
+        guard.stdin.write(line)
+        guard.stdin.flush()
+    except BrokenPipeError:
+        pass
 
 
 @contextmanager
 def llama_server(spec: ServeSpec, log_path: Path | None = None) -> Iterator[RunningServer]:
-    """Run one llama.cpp server for the duration of the block."""
+    """Run one llama.cpp server for the duration of the block.
+
+    The server is stopped when the block exits, or by a watchdog if this process dies.
+    """
     prefix = find_server(spec.bin)
     port = spec.port or free_port(spec.host)
     cmd = spec.command(port, prefix)
@@ -211,6 +220,7 @@ def llama_server(spec: ServeSpec, log_path: Path | None = None) -> Iterator[Runn
     if log_path:
         log.write(f"$ {shlex.join(cmd)}\n".encode())  # type: ignore[union-attr]
         log.flush()  # type: ignore[union-attr]
+    guard = _start_watchdog()  # before the server, so it is never unguarded while loading
     try:
         proc = subprocess.Popen(
             cmd,
@@ -220,13 +230,15 @@ def llama_server(spec: ServeSpec, log_path: Path | None = None) -> Iterator[Runn
             env={**os.environ, **spec.env},
             start_new_session=True,  # own process group, so shutdown reaches children too
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:
+        guard.communicate()
         if log_path:
             log.close()  # type: ignore[union-attr]
         raise ServerError(f"could not start {shlex.join(prefix)!r}: {exc}") from exc
 
     srv = RunningServer(spec=spec, port=port, pid=proc.pid, log_path=log_path, command=cmd)
     try:
+        _tell(guard, f"{proc.pid}\n")
         started = time.monotonic()
         _wait_healthy(proc, srv.root_url, spec.startup_timeout, log_path)
         srv.info = {
@@ -237,6 +249,10 @@ def llama_server(spec: ServeSpec, log_path: Path | None = None) -> Iterator[Runn
         }
         yield srv
     finally:
-        _stop(proc)
+        try:
+            watchdog.stop_group(proc.pid, leader=proc)
+            _tell(guard, "done\n")
+        finally:
+            guard.communicate()  # without "done", this waits while the watchdog stops the server
         if log_path:
             log.close()  # type: ignore[union-attr]
