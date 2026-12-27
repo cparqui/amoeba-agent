@@ -185,7 +185,7 @@ def test_charter_tasks_created_once_with_verbatim_quotes():
     d = tb["description"]
     assert "> Is latent prediction error a usable surprise signal?" in d
     assert "> Spearman correlation of latent S with `H_true`" in d
-    assert "Park Track B until Phase 6" in d and "> Tiny encoder + world model" in d
+    assert "The owner reviews whether Track B stays the main line" in d and "> Tiny encoder + world model" in d
     assert "Not stated in the roadmap entry." in t["description"]
 
 

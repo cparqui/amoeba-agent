@@ -2,7 +2,7 @@
 
 This is the cell Amoeba is aiming for. The v0 harness in `src/amoeba/agent.py` implements the same loop with prompted off-the-shelf models (Track A); this document specifies the version built from custom models (Track B, [custom-models-track.md](custom-models-track.md)). Both share the relational world model, the genome/soma split and the surprise-gated Model stage described in [architecture.md](architecture.md).
 
-Status: design. Nothing here is implemented.
+Status: design. None of the networks specified here (`E_θ`, `F_φ`, `π_ψ`, `R_ω`) is built. The scorer that passed B0 is a different model ([custom-models-track.md](custom-models-track.md), Where it stands).
 
 ## Summary
 
@@ -119,7 +119,7 @@ Decision scores each candidate by an expected-free-energy form, with `p_m = N(z_
 
 The first term (risk) pulls toward preferred observations. The second (information gain, from ensemble disagreement) is the curiosity term that guards against the dark room.
 
-Latent surprise is in nats per latent dimension. It ignores detail the encoder discards, which is closer to the interface view, but it cannot be compared to `H_true` without a decoder. Track A's LM scorer keeps excess bits as its headline metric.
+Latent surprise is in nats per latent dimension. It ignores detail the encoder discards, which is closer to the interface view, but it cannot be compared to `H_true` without a decoder. Excess bits remains the program's headline metric, so a latent scorer needs a decoder before it can replace the LM scorer in an experiment stated in excess bits.
 
 ## One step
 
@@ -165,7 +165,7 @@ Rough estimates from comparable published models, not measured. Compute assumes 
 | Weights | 0.8 GB | 0.1–0.4 GB |
 | Prior world knowledge | Large, zero-shot | None beyond pretraining rollouts |
 
-The latent cell is roughly 30–100× cheaper per step and gives Decide a calibrated distribution. The SLM brings world knowledge and language without training. The tracks meet in a hybrid cell: the SLM proposes graph edits, the latent models score and decide, and a distilled writer replaces the SLM once enough accepted edits exist.
+On these estimates the latent cell would be roughly 30–100× cheaper per step, and it is meant to give Decide a calibrated distribution. The SLM brings world knowledge and language without training. The tracks meet in a hybrid cell: the SLM proposes graph edits, the latent world model scores them (and drives Decide once B6 passes), and a distilled writer replaces the SLM once enough accepted edits exist.
 
 ## Weak points
 
@@ -178,6 +178,9 @@ The latent cell is roughly 30–100× cheaper per step and gives Decide a calibr
 | Private graph codes | λ\|G\| penalty, text-anchored decoder (B2), A0.0 fidelity checks |
 | Planning cost | Enumerate affordances (usually under 10), h ≤ 3; amortize later |
 | Frozen predictor limits generalization to novel dynamics | Sleep adapters on `F_φ` (A2.6, A6.1) |
+| The B0 recipe fails B0's test with its weights frozen | Open. B3 tests ΔS with frozen weights and the rule supplied as a graph slice |
+| A JEPA encoder may discard unpredictable content, where S should be high | Open, untested; the B0 series avoided a JEPA encoder for this reason |
+| One Gaussian cannot price a next state with several distinct possibilities well | Ensemble or mixture head; untested |
 
 ## Related work
 

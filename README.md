@@ -14,7 +14,9 @@ The goal is not a senior software engineer. The goal is an agent about as intell
 
 ## Status
 
-Pre-alpha. The basic PMDA loop and relational world model run end to end. Surprise scoring is not implemented yet.
+Pre-alpha. The basic PMDA loop and relational world model run end to end, and surprise can be scored with and without the model against a llama.cpp server. Surprise does not yet gate learning.
+
+The main line of the research program is small models trained for the loop ([Track B](docs/custom-models-track.md)); prompted off-the-shelf models stand in until each component passes its test ([roadmap](docs/roadmap.md)). No trained component is in this repository yet.
 
 ## Quickstart
 
@@ -75,7 +77,7 @@ src/amoeba/           core library
 environments/         workspace package: environments that embody cells
   src/amoeba_environments/line.py    1-D line with food: loop smoke test and timings
   src/amoeba_environments/bench.py   benchmark harness: N concurrent cells, RSS/disk/latency JSON
-  src/amoeba_environments/petri/     petri dish (placeholder)
+  src/amoeba_environments/petri/     petri dish: grid, energy, one hidden rule, H_true
 experiments/          standalone experiments from the research agenda
   common/             shared infra: llama.cpp server lifecycle, provenance, MLflow tracking
   translation/        A0.0: can local models perceive into the internal language?

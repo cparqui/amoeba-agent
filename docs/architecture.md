@@ -1,8 +1,8 @@
 # Architecture
 
-This document describes the design of a single Amoeba cell and the tech stack it builds on. It records the decisions made so far; the code in `src/amoeba/` is still a scaffold.
+This document describes the design of a single Amoeba cell and the tech stack it builds on. It records the decisions made so far. In `src/amoeba/agent.py` the loop, the relation store and the LM scorer are implemented; surprise gating and replay-window edit acceptance are not.
 
-It describes the **v0 cell** built from prompted off-the-shelf models (Track A). The **target cell** replaces those prompts with small trained models around the same loop and the same relational world model; it is specified in [latent-pmda.md](latent-pmda.md) and built in Track B ([custom-models-track.md](custom-models-track.md)).
+It describes the **v0 cell** built from prompted off-the-shelf models (Track A). The **target cell** replaces those prompts with small trained models around the same loop and the same relational world model; it is specified in [latent-pmda.md](latent-pmda.md) and built in Track B ([custom-models-track.md](custom-models-track.md)), the main line of the program. No trained component is in this repository yet.
 
 ## Design principles
 
@@ -51,6 +51,8 @@ Each stage keeps its contract (inputs, outputs, relation operations) when its su
 | Decide | Prompted SLM states an intent | `F_φ` rolled forward per candidate action, scored against the motivation latent `z_m` | B6 |
 | Act | Prompted SLM picks an affordance | Argmin over affordances; renderer `R_ω` for open-ended actions | B6 |
 
+A component is swapped only when its gate passes. The B0 series that passed used a word-level code-length scorer, not `F_φ` ([custom-models-track.md](custom-models-track.md), Where it stands).
+
 **Structured outputs.** Every stage's output is one of two typed schemas: relation operations and actions. A serialization layer maps both directions between the schemas and their text forms, and the relation store sits behind a store interface (SQLite now; another graph database later) that consumes only the typed operations.
 
 - **v0 cell:** off-the-shelf SLMs emit JSON through schema-constrained decoding, which they handle without training.
@@ -81,6 +83,8 @@ Surprise gates what the Model stage does:
 A proposed edit is accepted only if it lowers `Σ NLL(o_i | history, W′) + λ·|W′|` over a short replay window, without raising NLL on a held-out set of older observations. The size penalty λ stops the graph from memorizing observations word for word.
 
 To keep the baseline cheap, the world-model slice is placed after the history in the prompt, so `S_base` reuses the cached history prefix.
+
+The above is the design. Today's code conditions on the world-model slice only (`_score_context` in `agent.py`): no history and no action, and `S_base` is the same prompt with an empty model.
 
 ## World model
 
@@ -144,7 +148,7 @@ environments/          separate uv workspace package (amoeba-environments); depe
 | Inference | llama.cpp server (prompt log-probabilities, grammar-constrained JSON); vLLM as an alternative |
 | Models | a **base** model as the scorer (better calibrated than instruct models); small instruct models for Perceive, Model, Decide and Act. Candidates: LFM2.5-350M, LFM2/LFM2.5 1–3B, Qwen3.5-0.8B, Gemma 3 1B / Gemma 4 E4B |
 | Orchestration | a plain async loop; pydantic-graph's builder API only if fork/join becomes useful |
-| Custom models (Track B) | PyTorch in a separate package with an optional `models` dependency group; reached only through the stage interfaces, never imported by `agent.py` |
+| Custom models (Track B) | PyTorch in a separate package with an optional `models` dependency group (planned; experiment code is in `amoeba-lab`); reached only through the stage interfaces, never imported by `agent.py` |
 
 Model choice per stage lives in the genome, so routing can be tuned by evolution.
 
