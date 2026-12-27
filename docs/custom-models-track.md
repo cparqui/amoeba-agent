@@ -2,7 +2,7 @@
 
 Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It runs in parallel with Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) and does not pause it.
 
-Status: proposal. Nothing here is implemented.
+Status: active. B0 has passed — series `b0-s3` (2026-12-25) met every threshold on tune and holdout, at 0.08× the LM scorer's per-step cost. The program is reframed JEPA-first below; Track A continues as prior, fidelity guard and baseline.
 
 ## Why two tracks
 
@@ -17,6 +17,37 @@ The two tracks answer different questions and share most of their infrastructure
 | Shared | Relation store, genome/soma, gating, environments, `H_true`, MLflow tracking, the `Scorer` protocol | same |
 
 Track A's results hold whatever the substrate (A1.4, PMDA versus PDA), so they are not wasted if Track B succeeds. Track B's world model replaces Track A's scorer and Decide stage only where its gates pass.
+
+## Reframe: JEPA-first (2026-12-27)
+
+B0's pass changes the center of gravity. The experiments no longer start from "train custom models from scratch, in parallel with the SLM harness". They start from the published results below — which already demonstrate the properties Amoeba depends on at small scale — and re-prove Track A's claims on that substrate. The re-proof cells are 1–2 orders of magnitude smaller than the prompted SLM stack (latent-pmda estimates 70–220M total, against the 1–2.6B SLMs the program runs today) and 30–100× cheaper per step. The motivation is empirical: Track A's KG track plateaued at the model ceiling (best shortfall 0.249; precision 0.59–0.69 against the 0.80 gate, stable across prompt orders and voting — see the `e0.0.1` and `e0.0.1-vote` logbooks in amoeba-lab). The ceiling is the model, not the prompt; a trained small model is the lever that moves it.
+
+**Why this is de-risked.** Each property Amoeba needs has a published demonstration at small scale:
+
+- **Surprise detection.** LeWorldModel (Maes et al. 2026, arXiv:2603.19312; 15M params, one GPU, two loss terms) shows a JEPA world model's prediction error reliably detects physically implausible events (violation-of-expectation probes) while staying competitive on control and planning up to 48× faster than foundation-model-based world models. B0's pass — latent scorer at 0.08× the LM scorer's per-step cost, all thresholds met on tune and holdout — is the same result inside Amoeba's harness.
+- **Training stability.** LeJEPA (arXiv:2511.08544): SIGReg's isotropic-Gaussian regularizer trains a JEPA end to end with one hyperparameter, and isotropic embeddings provably minimize downstream risk; LeWM reduces this to two loss terms and trains in hours on one GPU. B1's encoder and world model adopt this recipe (the `stable-worldmodel` / `stable-pretraining` codebases) instead of inventing one.
+- **Cross-cell agreement.** The Platonic Representation Theorem for JEPAs (arXiv:2610.39302): JEPAs trained apart learn the same representation up to one rotation — the theoretical basis for B7's latent consensus. Contested (arXiv:2611.16182, arXiv:2611.12137), so B7 keeps its gate.
+- **Latent computation in small models.** The 2026 latent-reasoning results (latent thought flows, arXiv:2606.16222; latent-guided reasoning for small LLMs; the EMNLP 2026 survey of latent chain-of-thought) show multi-step computation in continuous latents works at small scale, often beating explicit chain-of-thought at lower cost. Supporting evidence for latent Decide (B6); Amoeba's rollouts are action-conditioned world-model rollouts, not CoT in an LLM's hidden states, so B6 still gates it.
+
+**What gets re-proved, and where.**
+
+| Track A claim | Latent re-proof | Grounding | Gate |
+|---|---|---|---|
+| Prediction error is a usable surprise signal, cheap (A0.3, A0.5) | Latent scorer replaces LM log-probs | LeWM surprise eval; `b0-s3` pass | passed (`b0-s3`) |
+| Excess bits fall toward zero as the graph grows (A1.1, A1.2) | Frozen JEPA world model + `H_true` calibration streams | LeJEPA / SIGReg stability | B3, B4 |
+| Memory earns its keep: ΔS > 0 on rule-governed steps (A1.3) | Graph-slice conditioning path (`Z_k` dropped at p = 0.5) | Amoeba-specific | B3 |
+| Decide behaves and escapes the dark room (A2.1, A2.2, A1.4) | Latent rollouts with ensemble-disagreement curiosity | Latent-reasoning results at small scale | B6 |
+| Cells trained apart agree; consensus without majority voting (A4.3, A4.4) | Latent cross-verification replaces text merging | Platonic JEPA (contested) | B7 |
+
+**Track A's role after the reframe.** Not deprecated:
+
+1. **World-knowledge prior.** The SLM writer proposes edits, and Track A's accepted edits are the distilled writer's training data (B5). A latent cell knows nothing beyond its pretraining rollouts; the SLM knows food is good and walls block.
+2. **Fidelity guard.** A0.0-style fidelity scoring keeps running alongside latent surprise, covering the latent path through B2's decoder, so a fall in S from degenerate translations is caught (surprise gaming).
+3. **Baseline.** Every re-proof is reported against the Track A measurement on the same environment and stream, and passes by matching Track A at a fraction of the cost — not by beating it on a new metric.
+
+**What changes in the experiment order.** A0.3 and A0.5 are rescoped onto the latent scorer: B0 passed, so the scoring-cost question is now a latent-scorer question. B1, B2 and B5 anchor to the LeWM recipe rather than a from-scratch design. The hybrid cell — SLM proposals, latent scoring and Decide — is the expected path from Phase 1 on, not a contingency; the gate chain below still decides when each component swaps.
+
+**What does not change.** The gate chain, the replace-only-where-gates-pass rule, Track A's Phases 0–5 schedule, and the excess-bits headline metric: latent NLL is not bits per observation token, and absolute numbers still need B2's decoder.
 
 ## Where it plugs in
 
@@ -39,7 +70,7 @@ Track B code lives in its own package with an optional `models` dependency group
 |---|---|---|
 | Balestriero & LeCun, *LeJEPA* (arXiv:2511.08544, Nov 2025) | Isotropic Gaussian embeddings minimize downstream risk; SIGReg enforces it with one hyperparameter and no training tricks | Das & Chaudhari (arXiv:2611.31216) argue SIGReg cannot reach isotropy in practice and conflicts with the prediction loss |
 | Klindt, LeCun & Balestriero, *When Does LeJEPA Learn a World Model?* (arXiv:2605.26379, May 2026) | Under stated conditions LeJEPA recovers the true latents, so plans in latent space match plans in the world | Assumes Gaussian latents and stationary dynamics with additive noise |
-| Maes et al., *LeWorldModel* (le-wm.github.io, 2026) | Stable end-to-end JEPA world model from pixels: 15M params, 1 GPU, planning in under a second | Simple control tasks |
+| Maes et al., *LeWorldModel* (arXiv:2603.19312, 2026) | Stable end-to-end JEPA world model from pixels: 15M params, 1 GPU, two loss terms, planning in under a second; prediction error reliably detects physically implausible events | Simple control tasks |
 | Balestriero & LeCun, *Proving and Improving the Platonic Representation Hypothesis with JEPAs* (arXiv:2610.39302, Oct 2026) | JEPAs trained apart on any number of modalities learn the same representation up to one rotation, given good views; next-token prediction is a JEPA with bad views | Alignment metrics, not general capability. Challenged in arXiv:2611.16182 and arXiv:2611.12137 |
 
 ## Experiments

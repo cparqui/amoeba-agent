@@ -2,7 +2,7 @@
 
 This is the cell Amoeba is aiming for. The v0 harness in `src/amoeba/agent.py` implements the same loop with prompted off-the-shelf models (Track A); this document specifies the version built from custom models (Track B, [custom-models-track.md](custom-models-track.md)). Both share the relational world model, the genome/soma split and the surprise-gated Model stage described in [architecture.md](architecture.md).
 
-Status: design. Nothing here is implemented.
+Status: design. The B0 latent scorer is implemented and passed its gate (series `b0-s3`, 2026-12-25); the rest of the architecture is unimplemented.
 
 ## Summary
 
@@ -184,7 +184,7 @@ The latent cell is roughly 30–100× cheaper per step and gives Decide a calibr
 | Work | Shared | Difference |
 |---|---|---|
 | LeJEPA (Balestriero, LeCun 2025, arXiv:2511.08544) | Encoder objective, SIGReg | No world model or memory |
-| LeWorldModel (Maes et al. 2026, le-wm.github.io) | Action-conditioned JEPA predictor, planning in latent space, small | No persistent memory |
+| LeWorldModel (Maes et al. 2026, arXiv:2603.19312) | Action-conditioned JEPA predictor, planning in latent space, 15M params; surprise detection demonstrated | No persistent memory |
 | V-JEPA 2-AC (Assran et al. 2025) | Planning toward a goal embedding in the encoder's space | No graph |
 | Dreamer (Hafner et al.); TD-MPC2 (Hansen et al. 2024); MuZero (Schrittwieser et al. 2020) | Latent dynamics models used for planning | Reconstruction or extrinsic-reward objectives |
 | Active inference (Friston et al.) | Preferences as a prior over observations; risk + ambiguity | Usually hand-built models |

@@ -13,6 +13,8 @@ The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an acti
 
 The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
 
+Since B0's pass (`b0-s3`, 2026-12-25: latent surprise at 0.08× the LM scorer's cost, all thresholds met on tune and holdout), Track B is the program's primary substrate. Track A's headline claims are re-proved on small pretrained latent models — 1–2 orders of magnitude smaller than the prompted SLMs — with Track A kept as world-knowledge prior, fidelity guard and baseline. The re-proof mapping and its published grounding are in [custom-models-track.md](custom-models-track.md) (Reframe: JEPA-first).
+
 | Track B experiment | Question | Gates | Runs alongside |
 |---|---|---|---|
 | B0 | Is latent prediction error a usable surprise signal, cheaper than LM log-probs? (about 2 weeks) | Latent `Scorer` | A0.3, A0.5 |
