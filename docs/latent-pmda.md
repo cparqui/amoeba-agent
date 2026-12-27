@@ -2,7 +2,7 @@
 
 This is the cell Amoeba is aiming for. The v0 harness in `src/amoeba/agent.py` implements the same loop with prompted off-the-shelf models (Track A); this document specifies the version built from custom models (Track B, [custom-models-track.md](custom-models-track.md)). Both share the relational world model, the genome/soma split and the surprise-gated Model stage described in [architecture.md](architecture.md).
 
-Status: design. Nothing here is implemented.
+Status: design, except for the scorer part. B0 (amoeba-lab, branch `exp/b0-s3`, `docs/logbook/b0-s3.md`) trained a small word-latent world model and passed all B0 thresholds on the tuning split and the held-out split, at ≤ 0.10 of the LM scorer's per-step cost. That model is not the encoder specified below — it is a word autoencoder with copy, vocabulary and delta heads plus a character-n-gram speller (`lab/latent/` on `exp/b0-s3`) — so the LeJEPA encoder, the graph-conditioned world model, the writer and the renderer remain design. See [reframe-review.md](reframe-review.md).
 
 ## Summary
 

@@ -41,11 +41,11 @@ Act may choose an internal "thought" action that loops back into Perceive withou
 
 ### v0 cell and target cell
 
-Each stage keeps its contract (inputs, outputs, relation operations) when its substrate changes, so components move from Track A to Track B one at a time.
+Each stage keeps its contract (inputs, outputs, relation operations) when its substrate changes, so components move from Track A to Track B one at a time. The scorer moves first: B0 passed in amoeba-lab (`exp/b0-s3`, `docs/logbook/b0-s3.md`), so the latent world model is the program's primary surprise substrate and A0.3/A0.5 report both scorers (roadmap, Phase 0; [reframe-review.md](reframe-review.md)). Porting the lab model into the harness as a `Scorer` is the next step.
 
 | Stage | v0 cell (Track A) | Target cell (Track B) | Swap gate |
 |---|---|---|---|
-| Scorer | Base LM, prompt log-probabilities | Latent world model `F_φ`, Gaussian NLL of the next latent | B0 |
+| Scorer | Base LM, prompt log-probabilities | Latent world model `F_φ`, Gaussian NLL of the next latent | B0 (**passed**, `exp/b0-s3`) |
 | Perceive | Prompted SLM → JSON-schema percept | Shared JEPA encoder `E_θ`; s-expressions decoded on demand | B2 |
 | Model | Prompted SLM proposes relation operations | Same proposals, accepted by ΔJ under `F_φ` (hybrid); then a distilled writer `π_ψ` | B3, B4, B5 |
 | Decide | Prompted SLM states an intent | `F_φ` rolled forward per candidate action, scored against the motivation latent `z_m` | B6 |

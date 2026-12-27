@@ -4,29 +4,31 @@ Build phases and research tracks for Amoeba. Each phase adds the code and enviro
 
 Environments live under `environments/src/amoeba_environments/`.
 
-## Two tracks
+## Tracks: Track B first
 
-The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
+The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer.
 
-- **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything.
-- **Track B: custom models.** Experiments B0–B7 in [custom-models-track.md](custom-models-track.md). It pretrains the encoder and world model, then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
+**Track B is the program's main line.** B0 passed in amoeba-lab (branch `exp/b0-s3`, `docs/logbook/b0-s3.md`: all thresholds met on the tuning split and the held-out split, latent S at 0.082 of the LM scorer's per-step cost), so a latent world model is the primary surprise substrate, and Track A experiments whose question is about scoring move onto it (A0.3, A0.5 report both scorers). The experiment-by-experiment mapping — which Track A experiments move, which stay, and which cannot be decided until a B gate passes — is in [reframe-review.md](reframe-review.md).
 
-The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
+- **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything, and it stays the carrier of world knowledge the latent cell does not have (see Risks in [custom-models-track.md](custom-models-track.md)). Track A experiments run on the harness; as each Track B gate passes, the corresponding experiments move onto the Track B model (A0.3 and A0.5 have already moved, on B0's evidence).
+- **Track B: custom models.** Experiments B0–B7 in [custom-models-track.md](custom-models-track.md). It pretrains the encoder and world model, then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes. B0 has passed; B2 is in progress; B3 is chartered; B1 and B4–B7 have not started.
 
-| Track B experiment | Question | Gates | Runs alongside |
-|---|---|---|---|
-| B0 | Is latent prediction error a usable surprise signal, cheaper than LM log-probs? (about 2 weeks) | Latent `Scorer` | A0.3, A0.5 |
-| B1 | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Multisensory cells | Phase 1, A6.4 |
-| B2 | Can a decoder read s-expressions out of latents at A0.0.1 fidelity? | Latent Perceive | A0.0.1, A1.9 |
-| B3 | Does the graph earn ΔS through the conditioning path? | Hybrid cell | A1.3 |
-| B4 | Does memory keep improving prediction as the graph grows around frozen weights? | Hybrid cell | A1.1, A1.2 |
-| B5 | Can a learned writer replace the SLM Model stage? | Latent Model stage | A6.5 |
-| B6 | Does latent Decide pass the behavior suite and escape the dark room? | Latent Decide | A2.1, A2.2, A1.4 |
-| B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Latent consensus | A4.3, A4.4 |
+The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate. Note that the model that passed B0 is not yet the JEPA encoder of the target architecture — see reframe-review.md, section 1.
+
+| Track B experiment | Question | Gates | Runs alongside | Status |
+|---|---|---|---|---|
+| B0 | Is latent prediction error a usable surprise signal, cheaper than LM log-probs? (about 2 weeks) | Latent `Scorer` | A0.3, A0.5 | **passed** (`exp/b0-s3`) |
+| B1 | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Multisensory cells | Phase 1, A6.4 | not started |
+| B2 | Can a decoder read s-expressions out of latents at A0.0.1 fidelity? | Latent Perceive | A0.0.1, A1.9 | in progress (`exp/b2`; round 1 proposed, not run) |
+| B3 | Does the graph earn ΔS through the conditioning path? | Hybrid cell | A1.3 | chartered (`charter/b3`; awaiting gate review) |
+| B4 | Does memory keep improving prediction as the graph grows around frozen weights? | Hybrid cell | A1.1, A1.2 | not started |
+| B5 | Can a learned writer replace the SLM Model stage? | Latent Model stage | A6.5 | not started |
+| B6 | Does latent Decide pass the behavior suite and escape the dark room? | Latent Decide | A2.1, A2.2, A1.4 | not started |
+| B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Latent consensus | A4.3, A4.4 | not started |
 
 ## Phase 0: Harness and baselines
 
-*Phases 0–5 are Track A. Phase 6 is shared: Track B delivers its models early when its gates pass.*
+*Track B is the main line (see above): B0 passed, so Phase 0 scoring experiments report both scorers, and as B3/B4/B6 gates pass the Phase 1–2 experiments move onto the Track B model (mapping in [reframe-review.md](reframe-review.md)). Phase 6 is shared: Track B delivers its models early when its gates pass.*
 
 Get the loop running end to end and measure its cost before measuring learning.
 
@@ -52,9 +54,9 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 - A0.0.2 KG construction with an open vocabulary: the same task with no ontology, so the model invents relation names. Reported as the cost of open vocabulary against A0.0.1 (gaps in precision, recall and consistency, and whether the lexicon converges). No pass mark
 - A0.1 Loop latency per stage: stable latency distributions; dominant stage identified
 - A0.2 Throughput and per-stage routing: a default routing configuration recorded
-- A0.3 Scoring cost versus generation cost: scoring under 20% of step time
+- A0.3 Scoring cost versus generation cost: scoring under 20% of step time, reported for both the LM scorer and the latent scorer (B0 passed on the latter: 0.082 of the LM scorer's per-step cost on held-out streams, amoeba-lab `exp/b0-s3` `docs/logbook/b0-s3.md`)
 - A0.4 Prompt ordering and cache reuse: an ordering and S_base sampling rate where ΔS costs under 25% extra
-- A0.5 Scorer noise floor and calibration: scorer chosen; noise well under 0.1 bits per token
+- A0.5 Scorer noise floor and calibration: scorer chosen between the LM and the latent scorer; noise well under 0.1 bits per token (the latent scorer has a measured noise floor: deterministic-stream mean S ≤ 0.1 × random-stream std S, B0 `noise_floor_ok`; both scorers are reported per the B0 gate)
 - A0.6 World-model growth: sublinear growth with decay; context tokens plateau within budget
 - A0.7 Memory footprint per cell: cost curve recorded for sizing Phase 3–5 populations
 
@@ -83,6 +85,8 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 - A1.7 Relevance-weighted versus uniform surprise: equal or higher fitness with a smaller model
 - A1.8 Ontology divergence: similar excess bits across cells with low graph overlap
 - A1.9 Ontology construction: starting from the seed ontology, a cell that proposes, merges and retires relations matches the knowledge-graph quality of a fixed hand-written ontology at equal ontology size (measured as precision and recall of its graph on held-out text, plus the precision of its synonym merges). Builds on A0.0.1
+
+A1.1–A1.4 are the experiments Track B targets first: B3 (graph ΔS, A1.3) and B4 (memory around frozen weights, A1.1/A1.2) decide whether the hybrid cell becomes the default here. B3 is chartered in amoeba-lab (`charter/b3`) and not yet run; B4 has not started. Until the B3+B4 gate passes, these run on Track A (see [reframe-review.md](reframe-review.md), section 5).
 
 ## Phase 2: Lifetime learning and embodiment
 
@@ -189,5 +193,6 @@ Track B covers A6.4 (B1) and A6.5 (B2, B5) earlier; when those gates pass, the P
 
 ## Related evidence
 
+- B0 (amoeba-lab, branch `exp/b0-s3`): a small word-latent world model passed all B0 thresholds on the tuning split (seeds 0–2) and the held-out split (seeds 3–4) — pooled Spearman of latent S against true surprise 0.913 vs 0.379 for the LM scorer, noise floor met, every injected rule change detected within three red-food items and no later than the LM, no pre-change false alarm after warmup, at 0.082 of the LM scorer's per-step cost (`docs/logbook/b0-s3.md`, final line; scorer code `workflows/experiment/series/b0-s3/protected/score.py`). Caveats: detection is against a twin control (the changed value is new to the stream, not necessarily a rule change), the warmup constant was fitted on the same tune streams, and the passed model is a word autoencoder with copy/vocab/delta heads and a speller — not the LeJEPA encoder of latent-pmda.md. See [reframe-review.md](reframe-review.md).
 - Buehler, *By Their Own Making: Shared Representations, Emergent Capabilities, and the Discovery Regime in Science* (alphaXiv, Dec 2026), https://www.alphaxiv.org/abs/2611.shared-representations-scientific-discovery. A frozen base model with LoRA updates from simulator-verified labels improves sharply on held-out cases while an unverified self-loop does not; swarms with a shared trunk, personal adapters and a shared board scale to 256 agents; unverified majority voting fails when a misconception is shared. This informs A2.6, A4.3 and the Phase 6 defaults. Caveats: swarm results are single-seed, all environments are deterministic simulators, and the paper is not peer reviewed. In Amoeba the verifier is the world's next observation, which is noisy, hence the reliance on excess bits.
 - Balestriero & LeCun, *LeJEPA* (arXiv:2511.08544) and *Proving and Improving the Platonic Representation Hypothesis with JEPAs* (arXiv:2610.39302, Oct 2026); Klindt, LeCun & Balestriero, *When Does LeJEPA Learn a World Model?* (arXiv:2605.26379). These motivate Track B. Caveats and rebuttals are listed in [custom-models-track.md](custom-models-track.md).
