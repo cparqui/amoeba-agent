@@ -1,8 +1,8 @@
 # Track B: custom models
 
-Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It runs in parallel with Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) and does not pause it.
+Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It runs in parallel with Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) and does not pause it. No milestone of the [trajectory](roadmap.md#trajectory) waits on Track B: its parts replace Track A's when they pass their gates, making cells cheaper, or stepping in where prompted models fall short. A pretrained perceptual base is the preferred starting point wherever one fits; training from scratch is not a goal in itself.
 
-Status: proposal. Nothing here is implemented.
+Status: B0 passed with a word-level model that trains while it scores, not yet the latent world model described here; B2 has run one series without passing; B3 is chartered and waits for its model; the rest is not started. No Track B component is in this repository. No pretrained joint-embedding base has been selected for text observations; until one is, prompted small models are the perceptual base.
 
 ## Why two tracks
 

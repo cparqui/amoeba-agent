@@ -4,12 +4,123 @@ Build phases and research tracks for Amoeba. Each phase adds the code and enviro
 
 Environments live under `environments/src/amoeba_environments/`.
 
+## Goal and hypotheses
+
+The goal is to show that enough intelligence to run a PMDA loop can be had from **small models**, that cells built this way can be **networked into a swarm**, and that the swarm **keeps learning** through a consensus world model and selection across generations. Training and fine-tuning are part of the system (during sleep and between generations), not a separate project that has to finish first. Starting from pretrained models is expected: a claim counts if it holds for small models, whoever trained their base weights.
+
+| | Hypothesis | Shown by |
+|---|---|---|
+| H0 | Small models can run the whole loop on consumer hardware | M0 |
+| H1 | One cell learns, and its symbolic world model is why | M1, M2, M3 |
+| H2 | Cells improve across generations by variation and selection | M5 |
+| H3 | A colony with a consensus world model beats isolated cells | M6 |
+| H4 | Verified experience can be trained into the weights | M4 |
+| H5 | The combination keeps learning as the world changes | M7 |
+
+## Design rules
+
+1. **Weights are fixed while a cell is awake.** What it learns in a lifetime goes into its graph, where it can be read, shared and tested. A predictor that trains on its own stream can absorb a rule into its weights and leave the graph nothing to earn.
+2. **Weights change during sleep and between generations**, from experience the world has verified.
+3. **Cells share a base model.** They differ by graph and genome, and later by small adapters. This is what makes a population affordable on one GPU.
+4. **The consensus world model is symbolic first.** A shared relation graph needs no training to work across cells. Latent consensus (B7) is an optimization of it.
+5. **Track B replaces a component only when it passes its gate**, and no milestone waits on Track B. Track A with pretrained models is the direct route to every hypothesis.
+
+## Trajectory
+
+```mermaid
+flowchart LR
+    M0[M0 Loop runs on small models] --> M1[M1 The graph carries signal]
+    M1 --> M2[M2 One cell learns]
+    M2 --> M3[M3 Cell lives and acts]
+    M2 --> M4[M4 Experience becomes weights]
+    M2 --> M5[M5 Selection improves cells]
+    M5 --> M6[M6 Colony consensus]
+    M3 --> M7[M7 Continual swarm learning]
+    M4 --> M7
+    M6 --> M7
+```
+
+| Milestone | Track A (on the critical path) | Track B (replaces a part when its gate passes) |
+|---|---|---|
+| M0 | A0.0–A0.7 | B0 (surprise), B2 (perceive) |
+| M1 | A1.3.1 | B3 (world model with a graph input) |
+| M2 | A1.1–A1.9 | B4 (frozen world model, growing graph) |
+| M3 | A2.1–A2.5 | B6 (latent Decide) |
+| M4 | A2.6, A6.1–A6.3 | B5 (learned graph writer) |
+| M5 | A3.1–A3.4 | none |
+| M6 | A4.1–A4.4 | B7 (latent consensus) |
+| M7 | A5.1–A5.5 | none |
+| Extensions | A6.4, A6.5 | B1 (multisensory encoder) |
+
+Experiments keep their phase numbers below. Milestones say what each one is for and what has to be true before the next.
+
+### M0: the loop runs on small models
+
+- **Done when:** a cell steps reliably; scoring cost, noise and memory per cell are measured; and perception is accurate enough **on the observations of the environments in use**. The A0.0.1 bar (0.8 on general text) stays open and does not block M1 or M2.
+- **Track B:** B0 offers a cheaper scorer; B2 a perceiver with no language model in it.
+- **If it fails:** change models or quantization, or fine-tune a perceiver (the owner's decision).
+
+### M1: the graph carries signal
+
+- **Done when:** A1.3.1 passes. A true rule in the world model lowers surprise where it applies and nowhere else, and a false rule does not.
+- **Why first:** every later milestone assumes it, and it needs no learning machinery and no training. It does need the scorer to see the previous observation and the action, as [architecture.md](architecture.md) specifies; today it sees only the world model.
+- **Track B:** B3 asks the same of a small frozen world model. Start it once A1.3.1 shows what a positive result looks like.
+- **If it fails:** fix how the graph reaches the scorer (rendering, prompt, model size) before building anything on top.
+
+### M2: one cell learns (H1)
+
+- **Build:** surprise gating, replay-window edit acceptance and credit (Phase 1 deliverables).
+- **Done when:** excess bits fall toward zero (A1.1, A1.2), and PMDA beats PDA and summary memory at equal compute (**A1.4, the headline result**).
+- **Track B:** B4 repeats it with all weights frozen around the hybrid writer.
+- **If it fails:** this is the central claim. Review the design before going to populations.
+
+### M3: the cell lives and acts
+
+- **Done when:** the behavior suite passes, curiosity beats the dark room, sleep keeps the model bounded (A2.1–A2.3), and PMDA holds up in a second embodiment (A2.4, A2.5).
+- **Track B:** B6 replaces prompted Decide.
+- **If it fails:** populations can still start from a cell that passed M2 in environments with simple action choice.
+
+### M4: experience becomes weights (H4)
+
+- **Done when:** fine-tuning on verified transitions lowers held-out excess bits and self-labelled training does not (A2.6), then consolidated relations can be removed at no cost (A6.1, A6.2).
+- **Start early:** A2.6 tests an assumption the whole design rests on, at small scale. Run it as soon as the training script exists.
+- **Track B:** B5 distills the writer from accepted edits.
+- **If it fails:** the swarm learns through its graphs and genomes only; drop sleep training from M7.
+
+### M5: selection improves cells (H2)
+
+- **Done when:** at least one mutation operator gives sustained gains, and an archive with inheritance recovers from change better than fitness alone (A3.1–A3.4).
+- **If it fails:** run colonies (M6) from hand-written genomes.
+
+### M6: colony consensus (H3)
+
+- **Done when:** cross-verified consensus beats naive merging, no sharing and majority voting on the partial-view dish (A4.3), and colonies specialize and converge on a vocabulary (A4.1, A4.2, A4.4).
+- **Track B:** B7 moves cross-verification into latent space.
+- **If it fails:** share by horizontal transfer between independent cells and treat consensus as open.
+
+### M7: continual swarm learning (H5)
+
+- **Done when:** A5.5 passes: after each change in the world, the whole system recovers faster than it does with consensus, selection or consolidation switched off. A5.1–A5.4 establish that colonies can develop and stay healthy long enough to measure it.
+
+## Status (2026-12-29)
+
+| Experiment | State |
+|---|---|
+| Phase 0 build (environments, scorer, step log, benchmark) | done |
+| A0.0.1, A0.0.2 | closed, bar not met (A0.0.1 best tuning figures 0.69 precision, 0.69 recall against 0.8) |
+| A0.1 | closed, not met |
+| A0.2–A0.6 | series started, open |
+| B0 | passed, tuning and held-out. The passing model prices words and keeps training while it scores, so it is not the latent world model of the design and breaks design rule 1. Whether to use it as is remains open |
+| B2 | first series finished; no round passes all bars |
+| B3 | charter drafted; waits for its world model |
+| Everything else | not started |
+
 ## Two tracks
 
-The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
+The tracks are two ways to build the same cell. The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
 
 - **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything.
-- **Track B: custom models.** Experiments B0–B7 in [custom-models-track.md](custom-models-track.md). It pretrains the encoder and world model, then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
+- **Track B: custom models.** Experiments B0–B7 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
 
 The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
 
@@ -77,6 +188,7 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 - A1.1 Surprise curve with one hidden rule: S falls over the lifetime and the rule appears in the model
 - A1.2 Excess bits toward zero: excess bits fall toward zero without going negative
 - A1.3 Model value on low-surprise steps: ΔS positive on rule-governed low-surprise steps
+- A1.3.1 Supplied rule: with a hand-written true rule in the world model, the pretrained scorer's ΔS is positive on rule-governed steps on every seed, the mean |ΔS| on other steps is at most a tenth of it, and a false rule gives no such gain. The scoring context holds the previous observation and the action
 - A1.4 PMDA versus alternatives at equal compute: PMDA beats PDA and summary memory (headline result)
 - A1.5 Size penalty sweep: an intermediate λ minimizes held-out excess bits
 - A1.6 Forgetting under rule change: the held-out check limits forgetting
@@ -162,6 +274,7 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 - A5.2 Regeneration: with a setpoint, colonies recover after losing 30% of cells
 - A5.3 Cheater resistance: at least one control mechanism contains defectors
 - A5.4 Germ-line emergence: whether a reproductive type emerges, or must be designed in
+- A5.5 Continual swarm learning: across many generations with repeated rule changes, a colony using consensus, selection and consolidation recovers its excess bits after each change faster than with any one of the three switched off
 
 ## Phase 6: Substrates
 
