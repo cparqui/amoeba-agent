@@ -50,9 +50,9 @@ flowchart LR
 | M3 | A2.1–A2.5 | B6 (latent Decide) |
 | M4 | A2.6, A6.1–A6.3 | B5 (learned graph writer) |
 | M5 | A3.1–A3.4 | none |
-| M6 | A4.1–A4.4 | B7 (latent consensus) |
+| M6 | A4.1–A4.5 | B7 (latent consensus) |
 | M7 | A5.1–A5.5 | none |
-| Perception line, alongside M1 and M2 | A6.4, A6.5 | B1 (multisensory), B8 (text) |
+| Perception line, alongside M1 and M2 | A6.4, A6.5 | B1 (multisensory), B8 (text), B9 (resolution), B10 (vocabulary) |
 
 Experiments keep their phase numbers below. Milestones say what each one is for and what has to be true before the next.
 
@@ -96,7 +96,7 @@ Experiments keep their phase numbers below. Milestones say what each one is for 
 
 ### M6: colony consensus (H3)
 
-- **Done when:** cross-verified consensus beats naive merging, no sharing and majority voting on the partial-view dish (A4.3), and colonies specialize and converge on a vocabulary (A4.1, A4.2, A4.4).
+- **Done when:** cross-verified consensus beats naive merging, no sharing and majority voting on the partial-view dish (A4.3), and colonies specialize and converge on a vocabulary (A4.1, A4.2, A4.4), and many cells with small views match or beat one that sees everything, at equal total compute (A4.5). Cells cooperate by exchanging graph relations, so different views need no shared embedding.
 - **Track B:** B7 moves cross-verification into latent space.
 - **If it fails:** share by horizontal transfer between independent cells and treat consensus as open.
 
@@ -110,6 +110,8 @@ Owning the perception encoder is a goal of its own, pursued beside M1 and M2. It
 
 - **B8, text.** Trained layers over a frozen pretrained text model, on the observations of the text environments, compared with using that model directly.
 - **B1, multisensory.** Projections and a predictor over frozen pretrained audio, video and transcript stems.
+- **One shared space.** B1 and B8 train separate spaces. B8 is meant as the text side of B1's: once both have run, align B8 with B1's transcript side and check that paired inputs retrieve each other.
+- **B9 and B10, how small can a cell's view be?** Curves of ability against input resolution (B9) and against the number of words and relations a cell can use (B10). Run them before deciding how many cells a colony needs (A4.5).
 - **Priority:** no milestone waits on this line, and M1 goes first when they compete for the GPU.
 - **Adopting a result:** an encoder that passes replaces the perceptual base through the same interfaces as other Track B parts. Its weights are fixed while a cell is awake, like any other.
 - **If it fails:** keep the pretrained model as it is.
@@ -132,7 +134,7 @@ Owning the perception encoder is a goal of its own, pursued beside M1 and M2. It
 The tracks are two ways to build the same cell. The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
 
 - **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything.
-- **Track B: custom models.** Experiments B0–B8 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
+- **Track B: custom models.** Experiments B0–B10 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
 
 The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
 
@@ -147,6 +149,8 @@ The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track 
 | B6 | Does latent Decide pass the behavior suite and escape the dark room? | Latent Decide | A2.1, A2.2, A1.4 |
 | B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Latent consensus | A4.3, A4.4 |
 | B8 | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | Latent Perceive and `Scorer` for text | M1, M2 |
+| B9 | How fast does a cell's ability fall as input resolution is reduced? | Sizing colony views | A4.5, A6.4 |
+| B10 | What is the smallest useful vocabulary of words and relations? | Sizing cells | A1.9, A4.4 |
 
 ## Phase 0: Harness and baselines
 
@@ -255,6 +259,7 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 **Deliverables**
 - Cell-to-cell messaging: local transport first, then Celluler over Pear/Holepunch
 - Signal actions and morphogen-style broadcasts; shared colony energy
+- A shared position reference in messages, so a cell that sees part of a scene can say where it saw something
 - Expression programs selected by signals; lateral inhibition
 - Consensus by cross-verification: a relation proposed by one cell is adopted only if it lowers surprise on other cells' own observations; majority voting is implemented only as a negative control
 
@@ -269,6 +274,7 @@ Observations are stochastic, so raw surprise cannot reach zero: every learning r
 - A4.2 Lateral inhibition: type ratios move closer to the optimum
 - A4.3 Consensus as a shared interface: cross-verified consensus beats naive merging, no sharing and majority voting (negative control)
 - A4.4 Vocabulary construction: colonies that negotiate their message vocabulary converge on a compact shared one, with shorter messages than a fixed natural-language vocabulary at equal task success. Builds on A1.9 and A4.3
+- A4.5 Many small views: a colony of cells that each see a crop or a low-resolution view matches or beats one cell that sees the whole scene, at equal total compute, on the partial-view dish (text first, then the rendered petri dish)
 
 ## Phase 5: Development and growth control
 

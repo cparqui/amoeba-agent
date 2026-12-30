@@ -28,6 +28,8 @@ rphase:
   B6: 1
   B7: 4
   B8: 1
+  B9: 1
+  B10: 1
 
 # <experiment>: [experiments it waits for]
 needs:
