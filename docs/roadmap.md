@@ -38,6 +38,8 @@ flowchart LR
     M3 --> M7[M7 Continual swarm learning]
     M4 --> M7
     M6 --> M7
+    P["Perception line (parallel)"]
+    M0 --> P
 ```
 
 | Milestone | Track A (on the critical path) | Track B (replaces a part when its gate passes) |
@@ -50,7 +52,7 @@ flowchart LR
 | M5 | A3.1–A3.4 | none |
 | M6 | A4.1–A4.4 | B7 (latent consensus) |
 | M7 | A5.1–A5.5 | none |
-| Extensions | A6.4, A6.5 | B1 (multisensory encoder) |
+| Perception line, alongside M1 and M2 | A6.4, A6.5 | B1 (multisensory), B8 (text) |
 
 Experiments keep their phase numbers below. Milestones say what each one is for and what has to be true before the next.
 
@@ -102,6 +104,16 @@ Experiments keep their phase numbers below. Milestones say what each one is for 
 
 - **Done when:** A5.5 passes: after each change in the world, the whole system recovers faster than it does with consensus, selection or consolidation switched off. A5.1–A5.4 establish that colonies can develop and stay healthy long enough to measure it.
 
+### Perception line: our own joint-embedding layers
+
+Owning the perception encoder is a goal of its own, pursued beside M1 and M2. It starts from pretrained bases and trains joint-embedding and prediction layers over them; it does not train an encoder from nothing.
+
+- **B8, text.** Trained layers over a frozen pretrained text model, on the observations of the text environments, compared with using that model directly.
+- **B1, multisensory.** Projections and a predictor over frozen pretrained audio, video and transcript stems.
+- **Priority:** no milestone waits on this line, and M1 goes first when they compete for the GPU.
+- **Adopting a result:** an encoder that passes replaces the perceptual base through the same interfaces as other Track B parts. Its weights are fixed while a cell is awake, like any other.
+- **If it fails:** keep the pretrained model as it is.
+
 ## Status (2026-12-29)
 
 | Experiment | State |
@@ -120,7 +132,7 @@ Experiments keep their phase numbers below. Milestones say what each one is for 
 The tracks are two ways to build the same cell. The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
 
 - **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything.
-- **Track B: custom models.** Experiments B0–B7 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
+- **Track B: custom models.** Experiments B0–B8 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
 
 The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
 
@@ -134,6 +146,7 @@ The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track 
 | B5 | Can a learned writer replace the SLM Model stage? | Latent Model stage | A6.5 |
 | B6 | Does latent Decide pass the behavior suite and escape the dark room? | Latent Decide | A2.1, A2.2, A1.4 |
 | B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Latent consensus | A4.3, A4.4 |
+| B8 | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | Latent Perceive and `Scorer` for text | M1, M2 |
 
 ## Phase 0: Harness and baselines
 
