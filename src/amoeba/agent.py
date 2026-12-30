@@ -5,7 +5,8 @@ environments may also import `Agent` directly and run it in-process.
 
 v0 scope: perceive -> model -> decide -> act with a relational world model.
 Surprise is scored when the cell has a `Scorer`: the observation's content tokens
-are scored with and without the cell's world model in context (see `Agent._surprise`).
+are scored with and without the cell's world model in context, after the previous
+observation and action (see `score_context`).
 An optional `StepLog` appends one JSON line per step (schema: docs/step-log.md).
 """
 
@@ -728,7 +729,7 @@ class LlamaScorer:
 # Step log
 # --------------------------------------------------------------------------- #
 
-STEP_LOG_SCHEMA_VERSION = 1
+STEP_LOG_SCHEMA_VERSION = 2
 
 
 class StepLog:
@@ -767,9 +768,23 @@ def _render_percept(percept: Percept, entity_ids: list[str]) -> str:
     return "\n".join(lines) or "(empty)"
 
 
-def _score_context(relations: list[Relation]) -> str:
-    """Prompt prefix for scoring; identical scaffold with and without the model, so only the relations differ."""
-    return f"World model:\n{_render_relations(relations)}\n\nObservation:\n"
+def score_context(world_model: str, previous: tuple[str, Action] | None) -> str:
+    """Prompt prefix for scoring an observation.
+
+    `previous` is the preceding observation text and the action taken on it, or None when there is
+    no such pair. The world model comes after the history, so calls that differ only in it share the prefix.
+    """
+    observation, action = "(none)", "(none)"
+    if previous is not None:
+        observation, last = previous
+        args = f" {json.dumps(last.args, ensure_ascii=False)}" if last.args else ""
+        action = f"{last.name}{args}"
+    return (
+        f"Previous observation:\n{observation}\n\n"
+        f"Action:\n{action}\n\n"
+        f"World model:\n{world_model}\n\n"
+        "Observation:\n"
+    )
 
 
 def _log_record(cell_id: str, observation: Observation, percept: Percept, ops: list[RelationOp], r: StepResult) -> dict[str, Any]:
@@ -818,6 +833,7 @@ class Agent:
         self.steps = 0
         self.last_result: StepResult | None = None
         self._last_context: str | None = None  # rendered decision context of the last step
+        self._previous: tuple[str, Action] | None = None  # observation text and action of the last completed step
         self._lock = asyncio.Lock()
 
     @classmethod
@@ -854,6 +870,8 @@ class Agent:
         async with self._lock:
             self.steps += 1
             n = self.steps
+            # Cleared until this step completes: after a failure the environment may have moved on.
+            previous, self._previous = self._previous, None
             params = self.expressed.params
             timings: dict[str, float] = {}
             usage: dict[str, Usage] = {}
@@ -870,7 +888,7 @@ class Agent:
 
             # Score before the update: the cell is predicting this observation from what it knew.
             t = time.perf_counter()
-            surprise = await self._surprise(observation, before)
+            surprise = await self._surprise(observation, before, previous)
             timings["score"] = _ms(t)
 
             t = time.perf_counter()
@@ -912,16 +930,19 @@ class Agent:
             self.last_result = result
             if self.step_log:
                 self.step_log.write(_log_record(self.cell_id, observation, percept, ops, result))
+            self._previous = (observation.text, action.model_copy(deep=True))
             return result
 
-    async def _surprise(self, observation: Observation, relations: list[Relation]) -> SurpriseReport | None:
+    async def _surprise(
+        self, observation: Observation, relations: list[Relation], previous: tuple[str, Action] | None
+    ) -> SurpriseReport | None:
         """Bits to predict the observation with and without the world model in context."""
         if self.scorer is None:
             return None
         try:
             with_model, without_model = await asyncio.gather(
-                self.scorer.score(_score_context(relations), observation.text),
-                self.scorer.score(_score_context([]), observation.text),
+                self.scorer.score(score_context(_render_relations(relations), previous), observation.text),
+                self.scorer.score(score_context(_render_relations([]), previous), observation.text),
             )
         except (ScoreError, httpx.HTTPError):
             return None  # a flaky scorer must not stop the cell; the gap shows in the log
