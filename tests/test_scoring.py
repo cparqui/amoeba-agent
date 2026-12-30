@@ -14,14 +14,18 @@ from click.testing import CliRunner
 
 from amoeba.agent import (
     STEP_LOG_SCHEMA_VERSION,
+    Action,
     ActionSpec,
     Agent,
     Genome,
     LlamaScorer,
     Observation,
+    Percept,
     ScoreError,
+    ScoreResult,
     Store,
     StepLog,
+    score_context,
 )
 from amoeba.cli import main
 from amoeba.client import Client
@@ -260,3 +264,64 @@ def test_genome_loads_default() -> None:
     g = Genome.load()
     assert g.name == "default" and "default" in g.programs
     assert set(g.programs["default"].prompts) == {"perceive", "model", "decide", "act"}
+
+
+class RecordingScorer:
+    """Records the (context, target) of every call."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    async def score(self, context: str, target: str) -> ScoreResult:
+        self.calls.append((context, target))
+        return ScoreResult(bits=1.0, tokens=1)
+
+
+def recording_agent() -> tuple[Agent, RecordingScorer]:
+    scorer = RecordingScorer()
+    return Agent(Genome.load(), Store(":memory:"), llm=FakeLLM(default_outputs()), scorer=scorer), scorer
+
+
+NO_HISTORY = "Previous observation:\n(none)\n\nAction:\n(none)\n\n"
+
+
+def test_score_context_format() -> None:
+    assert score_context("W", None) == NO_HISTORY + "World model:\nW\n\nObservation:\n"
+    assert score_context("W", ("seen", Action(name="wait"))) == (
+        "Previous observation:\nseen\n\nAction:\nwait\n\nWorld model:\nW\n\nObservation:\n"
+    )
+    with_args = score_context("W", ("seen", Action(name="say", args={"text": "héllo"})))
+    assert 'Action:\nsay {"text": "héllo"}\n\n' in with_args
+
+
+def test_first_step_scores_without_history() -> None:
+    agent, scorer = recording_agent()
+    run(agent.step(OBS))
+    contexts = [c for c, _ in scorer.calls]
+    assert contexts == [score_context("(none yet)", None)] * 2
+
+
+def test_second_step_scores_with_previous_observation_and_action() -> None:
+    agent, scorer = recording_agent()
+    first = run(agent.step(OBS))
+    scorer.calls.clear()
+    run(agent.step(OBS.model_copy(update={"text": "You see a wall."})))
+    (with_model, target), (without_model, base_target) = scorer.calls
+    assert target == base_target == "You see a wall."
+    assert without_model == score_context("(none yet)", (OBS.text, first.action))
+    # S and S_base differ only in the World model block
+    head, _, tail = without_model.partition("(none yet)")
+    assert with_model.startswith(head) and with_model.endswith(tail) and with_model != without_model
+    assert "food is_to_the_right_of self" in with_model[len(head) : -len(tail)]
+
+
+def test_step_after_failed_step_scores_without_history() -> None:
+    agent, scorer = recording_agent()
+    run(agent.step(OBS))
+    llm, agent.llm = agent.llm, FakeLLM({Percept: lambda _: (_ for _ in ()).throw(RuntimeError("boom"))})
+    with pytest.raises(RuntimeError, match="boom"):
+        run(agent.step(OBS))
+    agent.llm = llm
+    scorer.calls.clear()
+    run(agent.step(OBS))
+    assert all(c.startswith(NO_HISTORY) for c, _ in scorer.calls)

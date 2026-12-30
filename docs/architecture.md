@@ -67,6 +67,8 @@ After each step the cell keeps its **predictive context**: the rendered world-mo
 - **Model value** `ΔS = S_base − S`: bits the world model saved.
 - **Excess bits** `S − H_true`, when the environment exposes the true entropy of its observations (the petri dish does). This is the headline learning metric.
 
+In v0, "history" is one previous observation and action. It is empty on the first step and after a failed step.
+
 Scoring is a prefill pass with no generation. Only content tokens are scored; template tokens are masked. Token losses can be **weighted by relevance** (e.g. energy-related tokens count more), with the weights held in the genome, so a cell's interface tracks what matters for survival rather than everything.
 
 Surprise gates what the Model stage does:
