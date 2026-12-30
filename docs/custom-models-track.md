@@ -1,8 +1,8 @@
 # Track B: custom models
 
-Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It runs in parallel with Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) and does not pause it.
+Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It runs in parallel with Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) and does not pause it. No milestone of the [trajectory](roadmap.md#trajectory) waits on Track B: its parts replace Track A's when they pass their gates, making cells cheaper, or stepping in where prompted models fall short. A pretrained perceptual base is the preferred starting point wherever one fits; training from scratch is not a goal in itself.
 
-Status: proposal. Nothing here is implemented.
+Status: B0 passed with a word-level model that trains while it scores, not yet the latent world model described here; B2 has run one series without passing; B3 is chartered and waits for its model; the rest is not started. No Track B component is in this repository. No pretrained joint-embedding base has been selected for text observations; until one is, prompted small models are the perceptual base.
 
 ## Why two tracks
 
@@ -44,7 +44,7 @@ Track B code lives in its own package with an optional `models` dependency group
 
 ## Experiments
 
-Each experiment gates the next one in its column. B0–B6 build a single cell; B7 is the colony question.
+Each experiment gates the next one in its column. B0–B6 build a single cell; B7 is the colony question. B1 and B8–B10 form the perception line, which runs in parallel and which nothing else waits on.
 
 | ID | Question | Setup | Pass criteria | Track A counterpart |
 |---|---|---|---|---|
@@ -56,6 +56,13 @@ Each experiment gates the next one in its column. B0–B6 build a single cell; B
 | **B5** | Can a learned writer replace the SLM, and are s-expressions the better output format? | Writer trained on B4's accepted edits (converted from JSON through the typed schemas); arms: s-expression vs JSON output at equal decoder size | Acceptance rate and final J match the SLM writer at a fraction of its latency. Format hypothesis holds if s-expressions match or beat JSON on validity and acceptance with fewer tokens per edit | A6.5 |
 | **B6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite; β > 0 escapes the dark room; beats Track A's Decide at equal compute | A2.1, A2.2, A1.4 |
 | **B7** | Do cells trained apart agree up to a rotation? | 3–4 cells on disjoint data or stream subsets; orthogonal Procrustes; cross-verification in latent space vs over text | Post-rotation alignment per pair; latent cross-verification matches or beats text cross-verification on A4.3's setup at lower cost | A4.3, A4.4 |
+| **B8** | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | Frozen pretrained small text model; a projection and an action-conditioned predictor trained with the LeJEPA objective (SIGReg) on environment streams with varied rules, evaluation seeds excluded | Proposed, to be fixed at charter: with all weights frozen, latent S ranks `H_true` within each environment at least as well as the pretrained model's own log-probabilities on the same context, detects rule changes no later, and costs no more per step | A0.5, A6.5 |
+| **B9** | How fast does a cell's ability fall as input resolution is reduced? | A rendered petri dish with known state; a frozen small pretrained vision model with a small trained readout; images downsampled or cropped in steps | No pass mark: report accuracy of the recovered state (positions, food colour, energy) and time per step against resolution, and where accuracy drops sharply | A6.4 |
+| **B10** | What is the smallest useful vocabulary of words and relations? | Pretrained text models on environment observations, with the words in observations and the relations in the ontology restricted in steps; the model's token vocabulary is unchanged | No pass mark: report excess bits and knowledge-graph precision and recall against vocabulary size, and where they drop sharply | A1.9, A4.4 |
+
+B8 trains only the new layers, so its result shows what joint-embedding training adds to the pretrained base. B1 and B8 train separate embedding spaces. B8 is meant as the text side of B1's: once both have run, its outputs are aligned with B1's transcript side, and paired inputs (the same sentences, and rendered petri frames with their text) should retrieve each other well above chance.
+
+B9 builds the rendered petri dish when it starts: an image of the grid, the food and the energy, with the underlying state known. A4.5 later uses it for cells with partial views.
 
 B1 and B7 need the multisensory dish (one resource visible only in images, another only in sound), built when B1 starts rather than in Phase 6.
 

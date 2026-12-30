@@ -11,7 +11,7 @@ series:
   A0.0.2: e0            # open vocabulary; paused at round 6
 
 # Experiments that do NOT wait for their phase's build epic.
-no_build_dep: [A0.0.1, A0.0.2, A6.1, A6.2]
+no_build_dep: [A0.0.1, A0.0.2, A1.3.1, A6.1, A6.2]
 
 # Cost estimates written into each epic's campaign block. Defaults: gpu_h 2.0 per experiment, build_h 2.0 per
 # P-phase build epic. List an id here to override (keyed by roadmap id; the value is gpu_h, or build_h for P ids).
@@ -27,6 +27,9 @@ rphase:
   B5: 6
   B6: 1
   B7: 4
+  B8: 1
+  B9: 1
+  B10: 1
 
 # <experiment>: [experiments it waits for]
 needs:
