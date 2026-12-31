@@ -6,14 +6,14 @@
 
 Idempotent: an epic is identified by its `roadmap:<ID>` label; existing ones are left alone (ids in labels use hyphens: A0-0-1) (changed roadmap text
 is reported, not overwritten) and missing dependencies are added. Labels written, which the heliograph campaign
-layer reads: initiative:<slug>, kind:experiment|build, track:A|B, rphase:<n>, roadmap:<ID>, repo:<name>,
+layer reads: initiative:<slug>, kind:experiment|build, track:A|B (`## Phase N:` builds are A, `## Build <step>:` builds are B), rphase:<n>, roadmap:<ID>, repo:<name>,
 needs:charter (experiment without a series yet), needs:plan (build epic without leaf tasks).
 Each needs:charter experiment epic also gets a child task `Draft charter for <id>` (labels role:researcher, repo:amoeba-lab,
 phase:charter, charter:<id>; description quotes goal, exit criteria, stop rules and datasets verbatim, then ends with a
 `## Where the context lives` section: the absolute path of this repo, the docs and code dirs to read, and for Track A the
 roadmap's whole phase section). The needs:charter label stays.
 Every epic's description also carries a fenced ```campaign block: `series:` (experiments; an existing series is kept, else the
-roadmap id lowercased with dots as hyphens, A0.3 -> a0-3) and `cost:` (`gpu_h` for experiments, `build_h` for P-phase build epics;
+roadmap id lowercased with dots as hyphens, A0.3 -> a0-3) and `cost:` (`gpu_h` for experiments, `build_h` for build epics;
 defaults 2.0, overridable per id under `costs:` in roadmap_deps.yaml). Epics and charter tasks imported earlier get whatever of
 these is missing added on --apply; anything already present is left alone. Hand-maintained inputs live in scripts/roadmap_deps.yaml.
 """
@@ -37,7 +37,7 @@ DEFAULT_GPU_H = 2.0         # estimate per experiment epic; override per id unde
 DEFAULT_BUILD_H = 2.0       # estimate per P-phase build epic
 CONTEXT_HEADING = "## Where the context lives"
 CONTEXT_PATHS = ["docs/roadmap.md", "docs/architecture.md", "docs/latent-pmda.md", "docs/custom-models-track.md",
-                 "src/", "environments/", "experiments/", "workflows/"]
+                 "docs/environments.md", "src/", "environments/", "experiments/", "workflows/"]
 
 
 def lab(rid: str) -> str:
@@ -140,6 +140,22 @@ def phase_sections(text: str) -> dict[int, str]:
     return {n: "\n".join(ls).strip() for n, ls in out.items()}
 
 
+def parse_builds(text: str) -> list[dict]:
+    """Main-line builds: `## Build <step>: <title>` sections (R0, W0, ...), each kept verbatim as the epic body."""
+    out: list[dict] = []
+    cur: dict | None = None
+    for line in text.splitlines():
+        m = re.match(r"^## Build ([A-Z]\d+): (.+?)\s*$", line)
+        if m:
+            cur = {"id": m[1], "title": m[2], "lines": []}
+            out.append(cur)
+        elif line.startswith("## "):
+            cur = None
+        elif cur is not None:
+            cur["lines"].append(line)
+    return out
+
+
 def parse_track_b(text: str) -> list[dict]:
     out = []
     for line in text.splitlines():
@@ -185,6 +201,7 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
     no_build = set(cfg.get("no_build_dep") or [])
     costs = cfg.get("costs") or {}
     sections = phase_sections(roadmap_text)
+    renamed = cfg.get("series_name") or {}       # series to charter under a name other than the roadmap id
 
     def gpu(rid: str) -> dict[str, float]:
         return {"gpu_h": float(costs.get(rid, DEFAULT_GPU_H))}
@@ -214,13 +231,21 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
                                    "source": "docs/roadmap.md, Phase %d exit criteria" % e["phase"]}))
     gates = parse_gates(track_text)
     rph = cfg.get("rphase") or {}
+    repos = cfg.get("build_repo") or {}
+    for s in parse_builds(roadmap_text):
+        body = [f"Roadmap Build {s['id']}: {s['title']} (docs/roadmap.md). "
+                "These are build work: file leaf tasks with /plan before the campaign can run this epic.", ""] + s["lines"]
+        epics.append(Epic(s["id"], f"Build {s['id']}: {s['title']}", "build", "B", int(rph.get(s["id"], 99)),
+                          "\n".join(body).strip(), repos.get(s["id"], "amoeba-agent"),
+                          needs=list(cfg.get("needs", {}).get(s["id"], [])), needs_plan=True,
+                          cost={"build_h": float(costs.get(s["id"], DEFAULT_BUILD_H))}))
     for b in parse_track_b(track_text):
         body = [f"**Question.** {b['question']}", "", f"**Setup.** {b['setup']}", "", f"**Pass criteria.** {b['pass']}", "",
                 f"**Track A counterpart.** {b['counterpart']}", "", "Source: docs/custom-models-track.md, Experiments."]
         if b["id"] in notes:
             body += ["", "## Notes", str(notes[b["id"]]).strip()]
         epics.append(Epic(b["id"], f"{b['id']} {b['question']}", "experiment", "B", int(rph.get(b["id"], 99)),
-                          "\n".join(body), "amoeba-lab", series=series.get(b["id"]),
+                          "\n".join(body), "amoeba-lab", series=series.get(b["id"]) or renamed.get(b["id"]),
                           needs=list(cfg.get("needs", {}).get(b["id"], [])), needs_charter=b["id"] not in series,
                           cost=gpu(b["id"]),
                           charter={"goal": b["question"], "exit": b["pass"],
@@ -318,6 +343,8 @@ def context_section(e: Epic, repo: Path = REPO) -> str:
                      "the scorer, surprise S and excess bits S - H_true).")
     if "docs/custom-models-track.md" in got:
         lines.append(f"- {ab('docs/custom-models-track.md')}: Track B (latent models), where the B entries are defined.")
+    if "docs/environments.md" in got and e.track == "B":
+        lines.append(f"- {ab('docs/environments.md')}: the levels, their tuning and held-out splits, and the promotion rule.")
     code = [p for p in ("src/", "environments/", "experiments/", "workflows/") if p in got]
     if code:
         lines.append(f"- {', '.join(ab(p) for p in code)}: the code, environments and earlier experiments the "

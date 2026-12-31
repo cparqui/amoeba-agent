@@ -14,22 +14,46 @@ series:
 no_build_dep: [A0.0.1, A0.0.2, A1.3.1, A6.1, A6.2]
 
 # Cost estimates written into each epic's campaign block. Defaults: gpu_h 2.0 per experiment, build_h 2.0 per
-# P-phase build epic. List an id here to override (keyed by roadmap id; the value is gpu_h, or build_h for P ids).
-costs: {}
+# build epic. List an id here to override (keyed by roadmap id; gpu_h for experiments, build_h for builds).
+# The build figures are guesses; replace them with measured times.
+costs: {R0: 6, W0: 4}
 
-# Phase to rank Track B experiments in ("Runs alongside" in docs/roadmap.md).
+# Repo each main-line build is planned from (default amoeba-agent). Child tasks may name either repo.
+build_repo: {R0: amoeba-lab, W0: amoeba-lab, R2: amoeba-lab, R3: amoeba-lab}
+
+# Experiments chartered under a series name other than their roadmap id (an older series already holds it).
+series_name: {B3: b3-av}
+
+# Phase to rank Track B experiments and builds in. Lower is pulled first.
 rphase:
+  R0: 0
+  W0: 0
   B0: 0
-  B1: 1
-  B2: 0
   B3: 1
-  B4: 1
-  B5: 6
-  B6: 1
-  B7: 4
-  B8: 1
-  B9: 1
-  B10: 1
+  B21: 1
+  R2: 2
+  B4: 2
+  R3: 3
+  B6: 3
+  B11: 3
+  B12: 4
+  B17: 4
+  B22: 4
+  B5: 4
+  B9: 5
+  B10: 5
+  B13: 5
+  B18: 5
+  B1: 6
+  B14: 6
+  B19: 6
+  B7: 6
+  B15: 7
+  B2: 8
+  B8: 8
+  B16: 8
+  B20: 8
+  B23: 9
 
 # <experiment>: [experiments it waits for]
 needs:
@@ -38,13 +62,36 @@ needs:
   A4.4: [A1.9, A4.3]            # "Builds on A1.9 and A4.3"
   A6.1: [A2.3, A2.6]            # "can start once A2.3 sleep consolidation and A2.6 verified consolidation work"
   A6.2: [A2.6]                  # "(confirmation, gated on A2.6)"
-  # inferred from docs/custom-models-track.md setups; remove any that are wrong
-  B2: [B0]                      # decoder on frozen latents
-  B3: [B0]                      # frozen world model
-  B4: [B3]                      # B3 + B4 gate together; B4 builds on the conditioning path
-  B5: [B4]                      # "Writer trained on B4's accepted edits"
-  B6: [B0]                      # latent world model for expected-free-energy scoring
-  B7: [B4]                      # cells with memory trained apart
+  # main-line builds and L0 experiments, in trajectory order
+  R0: []
+  W0: [R0]                      # reuses R0's encoder and predictor
+  B3: [R0]                      # frozen AV world model on AV Petri (B0 folded into B3's pass criteria)
+  R2: [B3]                      # edit acceptance, once the graph is shown to earn surprise
+  B4: [B3, R2]
+  R3: [B4]
+  B6: [B3, R3]
+  # levels the other experiments run at (docs/roadmap.md, Tracks table)
+  B5: [B4, B11]                 # L1; writer trained on B4's accepted edits
+  B9: [B11]                     # sizes cells before C1
+  B10: [B12]                    # sizes cells before C1; uses AV Gridworlds
+  B1: [B13]                     # L3
+  B2: [B15]                     # L5
+  B8: [B15]                     # L5
+  B7: [B17]                     # latent consensus is tried at C1, after C0
+  # the ladder of levels (docs/environments.md): a level opens when the one below graduates
+  B11: [B3, B4, B6]             # L0 graduation
+  B12: [B11]                    # L1
+  B13: [B12]                    # L2
+  B14: [B13]                    # L3
+  B15: [B14]                    # L4
+  B16: [B15]                    # L5
+  B17: [B11, B21]               # C0 opens after L0 and W0 (tiled video needs a W0 cell)
+  B18: [B12, B17]               # C1 opens after L1 and C0
+  B19: [B18]                    # C2
+  B20: [B15, B19]               # C3 opens after L4 and C2
+  B21: [W0]                     # watch and predict
+  B22: [B17]                    # bus ablation runs from C0 on
+  B23: [B16, B20]               # C4 video call opens after L5 and C3
 
 # Free-text notes carried into the epic description.
 notes:
