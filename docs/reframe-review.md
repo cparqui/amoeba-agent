@@ -187,6 +187,12 @@ Answers to the questions above, and what changed after them.
 
 **What changed.** The program now runs on a ladder of environments ([environments.md](environments.md)): AV Petri (L0), AV Gridworlds and Craftax (L1), ARC-AGI-3 (L2), audio-visual physics (L3), SoundSpaces houses (L4) and language (L5), with colony levels C0–C3. The first agent to graduate L0 (B11) is the baseline, and every later change must beat the baseline of its level before it moves up.
 
+## Corrections (2026-12-31)
+
+- B2's first series did run: 10 rounds, none passing all three bars (`exp/b2`). The table above says no round was scored.
+- `scripts/roadmap_deps.yaml` has since changed.
+- A1.3.1's first series finished without meeting its bar. A second series is on hold unless B3 fails.
+
 ## Paper claims
 
 Read on the abstract or project page only, not the full text: arXiv:2511.08544, 2605.26379, 2610.39302, 2611.31216, 2611.16182, 2611.12137 and le-wm.github.io.

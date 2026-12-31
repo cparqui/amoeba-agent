@@ -1,6 +1,6 @@
 # Roadmap
 
-Build phases and research tracks for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Experiment IDs start with their track: Track A experiments are `A<phase>.<n>` (A0.0, A1.4, …), Track B experiments are `B<n>` (B0, B1, …). Experiments may have a further level (A0.0.1, A0.0.2) for variants of one question. Track A IDs were previously written `E<phase>.<n>` with the same numbers; MLflow experiment names, run directories and `amoeba-lab` series keep their original lowercase names (`e0.0-translation`, `runs/e0.0`) so logged history stays continuous. the experiment workflow, its series (one per experiment, named the same), gold data, scorers and logbooks live in the separate `amoeba-lab` repository (https://github.com/cparqui/amoeba-lab), which depends on this one for the model backends in `experiments/translation/`.
+Build phases and research tracks for Amoeba. Each phase adds the code and environments needed to run a group of experiments from the research agenda. Phases are Track A's; the main line's builds are named after the trajectory step they serve (R0, W0, R2, R3), not numbered as phases. Experiment IDs start with their track: Track A experiments are `A<phase>.<n>` (A0.0, A1.4, …), Track B experiments are `B<n>` (B0, B1, …). Experiments may have a further level (A0.0.1, A0.0.2) for variants of one question. Track A IDs were previously written `E<phase>.<n>` with the same numbers; MLflow experiment names, run directories and `amoeba-lab` series keep their original lowercase names (`e0.0-translation`, `runs/e0.0`) so logged history stays continuous. the experiment workflow, its series (one per experiment, named the same), gold data, scorers and logbooks live in the separate `amoeba-lab` repository (https://github.com/cparqui/amoeba-lab), which depends on this one for the model backends in `experiments/translation/`.
 
 Environments live under `environments/src/amoeba_environments/`.
 
@@ -23,7 +23,7 @@ The goal is to show that enough intelligence to run a PMDA loop can be had from 
 2. **Weights change during sleep and between generations**, from experience the world has verified.
 3. **Cells share a base model.** They differ by graph and genome, and later by small adapters. This is what makes a population affordable on one GPU.
 4. **The consensus world model is symbolic first.** A shared relation graph needs no training to work across cells. Latent consensus (B7) is an optimization of it.
-5. **The main line is an audio-visual JEPA cell (Track B).** Track A, the cell built from prompted SLMs, is frozen as a reference: it runs only A1.3.1 as an oracle for M1, the LM-scorer arm in head-to-head comparisons, and the graph writer's proposals for text. Its remaining series pause.
+5. **The main line is an audio-visual JEPA cell (Track B).** Track A, the cell built from prompted SLMs, is frozen as a reference: its first A1.3.1 series is the oracle for M1, and it supplies the LM-scorer arm in head-to-head comparisons and the graph writer's proposals for text. Its series and builds are on hold; a second A1.3.1 series runs only if B3 fails.
 6. **Climb the ladder of [environments and levels](environments.md).** A change moves up a level only if it beats that level's baseline on the held-out split at equal or lower compute and does not regress on lower levels. The agent that graduates a level becomes its baseline.
 7. **Senses come before language.** A cell's interface is a camera and a microphone in, and motor, voice and display streams out ([Cell interface](latent-pmda.md#cell-interface)). Text comes later, at L5, as a further stream and as something the world model renders, not as the substrate. Names in the cell's s-expressions are indices into a vocabulary whose size the genome caps.
 
@@ -57,11 +57,11 @@ flowchart LR
 
 | Step | Build | Exit | Experiments | Estimate |
 |---|---|---|---|---|
-| **R0** | Phase 7: the `amoeba-models` package (own `src/`, optional `models` group), AV Petri, rollouts with randomized rules, train and eval commands on the existing MLflow tracking, `Scorer` adapter. Built only as far as R1 needs | A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine; evaluation repeats across seeds | none | 1–2 weeks |
-| **W0** | Tile sampler and shards for natural video with sound; Express renderer trained on frozen latents | B21 passes: latent prediction beats copying the last tick at 0.5, 1 and 2 s on held-out video, and the rendered predictions do too | B21 | 2–3 weeks, alongside R1 |
-| **R1** | Tiny trained audio-visual encoder (1–5M parameters); action- and graph-conditioned predictor with a Gaussian head; hand-written true and false rule relations | B3 passes on held-out rule instances with frozen weights, and the frozen world model meets the B0 thresholds | B3; A1.3.1 alongside as the oracle | 2–3 weeks |
-| **R2** | Edit acceptance (ΔJ on a replay window, held-out check); proposals from a rule enumerator, so no language model runs in the loop | B4 passes; resetting the graph restores the surprise | B4 | 2–3 weeks |
-| **R3** | Expected-free-energy Decide; drive function in the genome; affordances as s-expression signatures | B6 passes and the cell graduates L0 (B11). It is the first baseline | B6, B11 | 2–3 weeks |
+| **R0** | [Build R0](#build-r0-workbench-and-av-petri): AV Petri, rollouts with randomized rules, train and eval commands on the existing MLflow tracking, `Scorer` adapter. Built only as far as R1 needs | A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine; evaluation repeats across seeds | none | 1–2 weeks |
+| **W0** | [Build W0](#build-w0-watching-pipeline): tile sampler and shards for natural video with sound; Express renderer trained on frozen latents | B21 passes: latent prediction beats copying the last tick at 0.5, 1 and 2 s on held-out video, and the rendered predictions do too | B21 | 2–3 weeks, alongside R1 |
+| **R1** | Tiny trained audio-visual encoder (1–5M parameters); action- and graph-conditioned predictor with a Gaussian head; hand-written true and false rule relations | B3 passes on held-out rule instances with frozen weights, and the frozen world model meets B3's thresholds | B3; A1.3.1's first series as the oracle | 2–3 weeks |
+| **R2** | [Build R2](#build-r2-graph-memory): edit acceptance (ΔJ on a replay window, held-out check); proposals from a rule enumerator, so no language model runs in the loop | B4 passes; resetting the graph restores the surprise | B4 | 2–3 weeks |
+| **R3** | [Build R3](#build-r3-decide): expected-free-energy Decide; drive function in the genome; affordances as s-expression signatures | B6 passes and the cell graduates L0 (B11). It is the first baseline | B6, B11 | 2–3 weeks |
 
 **Stop rule.** If R1 cannot get ΔS > 0 with frozen weights after 3 rounds, the owner reviews the plan. A1.3.1 then shows whether the problem is the substrate (the graph helps an LM scorer but not the latent one) or the thesis (it helps neither).
 
@@ -97,7 +97,7 @@ The milestones and hypotheses keep their meaning; each is now shown at a level.
 
 Track A experiments keep their definitions in Phases 0–6 below. They are run again on the latent cell where a level needs them, with the same IDs and the level stated.
 
-## Status (2026-12-30)
+## Status (2026-12-31)
 
 | Experiment | State |
 |---|---|
@@ -105,11 +105,13 @@ Track A experiments keep their definitions in Phases 0–6 below. They are run a
 | A0.0.1, A0.0.2 | closed, bar not met (A0.0.1 best tuning figures 0.69 precision, 0.69 recall against 0.8) |
 | A0.1 | closed, not met |
 | A0.2–A0.6 | paused (Track A frozen as reference) |
-| A1.3.1 | to run as the oracle for R1; possible since the scorer sees the previous observation and action (PR #28) |
-| B0 | passed for an adaptive scorer; does not count as the latent gate. Its thresholds become part of R1's exit, with frozen weights. Evidence in [reframe-review.md](reframe-review.md) |
-| B2 | first series finished; no round passes all bars; resumes at L5 |
+| A1.3.1 | first series not met: a true rule lowered surprise on every seed and a false rule did not, but other steps moved too much (tune only). It is the oracle for R1; a second series is on hold |
+| Phase 1 build | planned, not built; on hold. Its edit acceptance is rebuilt in Build R2 |
+| B0 | passed for an adaptive scorer; does not count as the latent gate. Its thresholds become part of B3's pass criteria, with frozen weights. Evidence in [reframe-review.md](reframe-review.md) |
+| B1 | scoped (`amoeba-lab` `scoping/b1`), not chartered; runs at L3 |
+| B2 | first series ran 10 rounds; none passes all bars; resumes at L5 |
 | B3 | charter to be redone for AV Petri (R1) |
-| Phase 7 build (R0) | next |
+| Builds R0 and W0 | next |
 | Everything else | not started |
 
 ## Tracks
@@ -117,7 +119,7 @@ Track A experiments keep their definitions in Phases 0–6 below. They are run a
 The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer.
 
 - **Track B, the main line.** Experiments B0–B23 in [custom-models-track.md](custom-models-track.md). It builds the audio-visual JEPA cell and takes it up the ladder of levels.
-- **Track A, the reference.** The prompted-SLM cell of Phases 0–6. Frozen: it runs A1.3.1 as an oracle, gives the LM-scorer arm in head-to-head comparisons, and proposes graph edits where the world is text. Its other series pause.
+- **Track A, the reference.** The prompted-SLM cell of Phases 0–6. Frozen: its first A1.3.1 series is the oracle, it gives the LM-scorer arm in head-to-head comparisons, and it proposes graph edits where the world is text. Its other work is on hold.
 
 | Track B experiment | Question | Level | Gates |
 |---|---|---|---|
@@ -148,7 +150,7 @@ The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an acti
 
 ## Phase 0: Harness and baselines
 
-*Phases 0–6 define Track A's experiments. Track A is frozen as a reference (design rule 5); these definitions stay so that experiments can be run again on the latent cell under the same IDs. Phase 7 is the build for the main line.*
+*Phases 0–6 define Track A's experiments. Track A is frozen as a reference (design rule 5); these definitions stay so that experiments can be run again on the latent cell under the same IDs. The main line's builds follow Phase 6.*
 
 Get the loop running end to end and measure its cost before measuring learning.
 
@@ -313,27 +315,62 @@ Defaults adopted (following Buehler 2026): a shared trunk plus personal per-cell
 
 Track B covers A6.4 (B1) and A6.5 (B2, B5) earlier; when those gates pass, the Phase 6 versions become confirmations at full scale, and the multisensory dish is built when B1 starts.
 
-## Phase 7: Model workbench and AV Petri
+## Build R0: Workbench and AV Petri
 
-The build for step R0 of the trajectory: what the audio-visual JEPA cell needs to train and be tested on level L0. Built only as far as B3 needs; later levels extend it.
+What the audio-visual JEPA cell needs to train and be tested on level L0, and no more than B3 needs. Models, training and evaluation live in `amoeba-lab` (`lab/latent/`); AV Petri and the cell's port interfaces live in this repository. A component moves into an `amoeba-models` package here when it passes its gate.
 
 **Deliverables**
-- `amoeba-models` package with its own `src/` and an optional `models` dependency group (PyTorch); never imported by `agent.py`
-- The cell's I/O contract: camera and microphone ticks in; motor calls, voice and display out; a body file declaring motor signatures; an environment adapter for AV Petri
+- The cell's ports as interfaces (Sense, Express, Body, Drive, Peer): camera and microphone ticks in, motor calls out, a body file declaring motor signatures; Body attached for AV Petri only
 - Vocabulary table (index, embedding, optional label, usage) with a genome-set size cap; relations stored as indices
-- Rollout generator for the petri family with `rule_color`, `rule_factor` and the sound mapping drawn at random per episode, and a fixed list of held-out rule instances
+- Rollout generator for the petri family with at least six food colours and `rule_color`, `rule_factor` and the sound mapping drawn at random per episode, each episode paired with its true rule as a relation, and a list of held-out (colour, factor) pairs fixed before pretraining
 - Train and eval commands logged to the existing MLflow tracking, with seeds and data splits recorded
-- Tiny audio-visual encoder (1–5M parameters) and an action- and graph-conditioned predictor with a Gaussian head, trained with the LeJEPA objective
+- Tiny audio-visual encoder (1–5M parameters) and an action- and graph-conditioned predictor with a Gaussian head, trained with the LeJEPA objective, with the history cut to the previous tick
 - Adapter from the predictor to the `Scorer` protocol, reporting S, S_base and ΔS
-- Level suite for L0 (tuning and held-out splits, metrics, per-step budget), following [environments.md](environments.md)
-- The cell's ports as interfaces (Sense, Express, Body, Drive, Peer), with Body attached for AV Petri only
-- For W0: a tile sampler (64×64 at several scales, weighted toward motion) that cuts natural video with sound into shards, and the Express renderer trained on frozen latents
+- Level suite for L0 (tuning and held-out splits, AV calibration streams, text renderings of the same episodes for the LM arm, per-step budget), following [environments.md](environments.md)
 
 **Environments**
 - AV Petri: the petri grid rendered as a small image, with procedural sound for steps, eating, a tone per food colour and a low-energy hum; variants with the hidden rule in sight only, in sound only, and across both
 
 **Exit criteria**
 - A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine, and evaluation repeats across seeds
+
+## Build W0: Watching pipeline
+
+What B21 needs on top of R0, kept apart so that B3 does not wait for it. W0 uses the same architecture as R0 with its own weights until both B3 and B21 have a result; sharing weights is then a change that has to pass the ratchet.
+
+**Deliverables**
+- Fetcher for licensed video with sound, with a licence and checksum record per source; media kept out of git
+- Tile sampler (64×64 at several scales, weighted toward motion) that cuts video with sound into shards, with held-out videos and sources fixed first
+- Express renderer trained on frozen latents
+- Copy-last-tick baseline and the B21 evaluation at 0.5, 1 and 2 s
+
+**Exit criteria**
+- One source is sharded and the copy-last baseline is scored on its held-out videos
+
+## Build R2: Graph memory
+
+Edit acceptance for the latent cell. It takes over the learning core planned in Phase 1, which is on hold.
+
+**Deliverables**
+- Replay buffer with a latent cache, so a window can be rescored against a candidate graph
+- Edit acceptance on ΔJ over the replay window, with a held-out check and size penalty λ
+- Rule enumerator that proposes relations, so no language model runs in the loop
+- Per-relation credit and a reset-graph ablation
+
+**Exit criteria**
+- On recorded AV Petri streams, acceptance keeps a true rule and rejects a false one
+
+## Build R3: Decide
+
+Action choice for the latent cell.
+
+**Deliverables**
+- Expected-free-energy Decide over the body's motor signatures
+- Drive function and goal exemplars in the genome
+- AV Petri behavior dishes (chemotaxis, homeostasis, dark room) with scripted-optimal and random reference policies
+
+**Exit criteria**
+- The cell lives through an AV Petri lifetime end to end with its own actions
 
 ## Related evidence
 

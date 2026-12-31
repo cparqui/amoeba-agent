@@ -53,7 +53,8 @@ class FakeBr:
 
 
 def test_counts_match_the_roadmap():
-    assert len([e for e in EPICS if e.rid.startswith("P")]) == 8
+    assert len([e for e in EPICS if e.rid.startswith("P")]) == 7
+    assert {e.rid for e in EPICS if e.rid[0] in "RW"} == {"R0", "W0", "R2", "R3"}
     assert len([e for e in EPICS if e.rid.startswith("A")]) == 44
     assert [e.rid for e in EPICS if e.rid.startswith("B")] == [f"B{i}" for i in range(24)]
 
@@ -70,8 +71,9 @@ def test_dependencies():
     assert BY["A0.1"].needs == ["P0"] and BY["A0.0.1"].needs == []
     assert set(BY["A1.9"].needs) == {"A0.0.1", "A0.0.2", "P1"}
     assert set(BY["A4.4"].needs) == {"A1.9", "A4.3", "P4"}
-    assert BY["A6.2"].needs == ["A2.6"] and BY["P3"].needs == ["P2"] and BY["B5"].needs == ["B4"]
-    assert BY["P7"].needs == [] and "track:B" in BY["P7"].labels and BY["B3"].needs == ["P7"]
+    assert BY["A6.2"].needs == ["A2.6"] and BY["P3"].needs == ["P2"] and BY["B5"].needs == ["B4", "B11"]
+    assert BY["R0"].needs == [] and "track:B" in BY["R0"].labels and BY["B3"].needs == ["R0"]
+    assert BY["B4"].needs == ["B3", "R2"] and BY["B21"].needs == ["W0"] and BY["B3"].series_name == "b3-av"
     assert set(BY["B20"].needs) == {"B15", "B19"}
 
 
@@ -145,10 +147,10 @@ def test_every_charter_task_ends_with_context_section():
 def test_apply_is_idempotent_and_wires_edges():
     br = FakeBr()
     r1 = imp.apply(EPICS, CFG, br)
-    assert len(r1["created"]) == 76 and len(r1["edges_added"]) == sum(len(e.needs) for e in EPICS)
+    assert len(r1["created"]) == 79 and len(r1["edges_added"]) == sum(len(e.needs) for e in EPICS)
     r2 = imp.apply(EPICS, CFG, br)
     assert r2["created"] == [] and r2["edges_added"] == [] and r2["charters_created"] == []
-    assert len(br.issues) == 76 + N_CHARTER
+    assert len(br.issues) == 79 + N_CHARTER
     assert "initiative:amoeba-roadmap" in next(iter(br.issues.values()))["labels"]
     assert not any(c[0] == "update" for c in br.calls)
     for i in br.issues.values():

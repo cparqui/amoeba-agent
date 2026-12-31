@@ -107,6 +107,8 @@ Two additions to the current data model:
 | Express renderer `R_av` | Small conditional decoder from a latent to an audio chunk and a frame (diffusion or a token decoder over a learned codebook) | Reconstruct observed ticks from their frozen latents | Offline on frozen latents; the encoder is not trained through it | Yes |
 | Drive function `D_g` | Fixed function in the genome | None within a lifetime | Mutation and selection | No: supplied by evolution |
 
+In pretraining, `Z_k` holds the true relation for the episode's rule, so the model can learn to read it from the graph. B3 and B4 cut the history `H_≤t` to the previous tick, so the rule cannot be inferred from an earlier observation instead.
+
 World model, trained with targets from the frozen encoder and independent masks (`Z_k` dropped with p = 0.5, `z_a` with p = 0.2), so one set of weights evaluates with or without the graph and with or without an action:
 
 ```math
