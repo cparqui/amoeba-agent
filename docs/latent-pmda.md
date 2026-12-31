@@ -38,7 +38,7 @@ flowchart TB
 
 | Symbol | Meaning | Lives in |
 |---|---|---|
-| `o_t = {o_t^m}` | observation, one part per modality m ∈ {text, audio, video} | environment |
+| `o_t = {o_t^m}` | observation, one part per modality m ∈ {video, audio}; a text stream is added at level L5 ([environments.md](environments.md)) | environment |
 | `A_t` | affordances available at t | environment |
 | `E_θ` | shared encoder | genome (weights ref) |
 | `H_t ∈ R^{n×d}`, `z_t` | token latents and pooled latent of `o_t`; `z_p = z_t` | soma (cache) |
@@ -61,7 +61,7 @@ Two additions to the current data model:
 
 | Model | Architecture | Objective | Training | Self-supervised |
 |---|---|---|---|---|
-| Encoder `E_θ` | Per-modality stems into one transformer trunk; role embeddings {obs, kg, goal, action} | LeJEPA: cross-view + temporal latent prediction, SIGReg | Offline; frozen while awake; updated in sleep or between generations | Yes |
+| Encoder `E_θ` | Video and audio stems, plus a small symbol stem for s-expressions (graph slices, goals, affordances), into one transformer trunk; role embeddings {obs, kg, goal, action}. The symbol stem is trained as another view of the same scene, aligned with the audio-visual latents; natural-language text arrives at L5 | LeJEPA: cross-view + temporal latent prediction, SIGReg | Offline; frozen while awake; updated in sleep or between generations | Yes |
 | World model `F_φ` | Transformer over `[H_≤t; Z_k; z_a]`, Gaussian head, ensemble of N heads | Gaussian NLL of the next latent, with `Z_k` and `z_a` dropped at random | Offline on rollouts; frozen while awake | Yes |
 | Graph writer `π_ψ` | v0: the current prompted SLM Model stage. v1: small decoder from `(H_t, Z_k)` to s-expression edits | Maximize ΔJ per accepted edit | Sleep: rejection-sampling fine-tuning on accepted edits; later GRPO with ΔJ as reward | Yes |
 | Action renderer `R_ω` | Small decoder from `(H_t, ẑ*)` to an s-expression call; shares the writer's decoder with a different prefix | Inverse dynamics `log p(a_t ∣ z_t, z_{t+1})` | Offline and in sleep, on logged transitions | Yes |

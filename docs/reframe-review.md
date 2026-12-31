@@ -9,7 +9,7 @@
 1. **B0 did not show that latent prediction error is a usable surprise signal.** The scorer that passed predicts no latent. It has no JEPA encoder, no action input and no graph input. It is a small word-level model that gives each word a probability and trains itself on the stream it is scoring (`s3:lab/latent/model.py`, `run.py`).
 2. **It passes only while it keeps training.** With the same weights frozen, it detects no rule change and its pooled correlation with `H_true` falls from 0.91 to 0.23 (`s3:workflows/experiment/series/b0-s3/rounds/03/latent_frozen.jsonl`, scored in my check). The target design requires a frozen world model, so that memory has to grow in the graph.
 3. **No Track A experiment can move to a Track B model today.** Of 41, none moves, 11 stay and 30 cannot be decided until a gate is run.
-4. **The evidence does not argue for making Track B the main line.** I have made the change because you asked for it. It is a bet on B3, which has not run.
+4. **The evidence does not argue for making Track B the main line.** I have made the change because you asked for it. It is a bet on B3, which has not run. (The owner confirmed the bet on 2026-12-30, with a stop rule on B3: see Owner decisions below.)
 
 What is supported: the B0 recipe, adapting online, met every approved threshold on the tuning split and on the held-out split, at under 10% of the LM scorer's time per step (`s3:workflows/experiment/series/b0-s3/rounds/03/metrics.json`, `metrics_holdout.json`).
 
@@ -170,6 +170,22 @@ Count: moves 0, stays 11, cannot decide yet 30.
 7. B2's series sets its bar at the baseline minus 0.10, which is far below A0.0.1's 0.8. Is a B2 pass then enough to move Perceive?
 8. Should the LM baseline get the same history as the cell would, before "cheaper and as good" is claimed?
 9. The `b0-s3` charter header still says it is a proposal not to be run, although it ran (`s3:workflows/experiment/series/b0-s3/CHARTER.md`).
+
+## Owner decisions (2026-12-30)
+
+Answers to the questions above, and what changed after them.
+
+1. **B0** does not count as the latent gate. Its thresholds become part of B3's pass criteria, met by a frozen world model.
+2. **Which model:** the latent world model as designed. The cell is audio-visual from the start: video and audio, with a text stream only at level L5.
+3. **The hybrid cell** is no longer the next step. B3, B4 and B6 run on AV Petri with a rule enumerator proposing edits; the SLM proposer stays only as the comparison arm in text worlds. The condition proposed above is kept as B3's pass criterion.
+4. **B3 pretraining** may use the whole petri family with rules drawn at random per episode, never the held-out rule instances. The graph must carry the instance's rule.
+5. **Excess bits:** `H_true` is known in AV Petri, so B3 reports how S ranks and tracks it. Absolute excess bits wait for a decoder.
+6. **Phase 1 runs on Track A** do not resume. Track A is frozen as a reference, except A1.3.1, which runs now as the oracle for B3.
+7. **B2** moves to level L5 with the text stream.
+8. **The LM baseline's context:** as it stands for A1.3.1, which now sees the previous observation and action (PR #28).
+9. **The `b0-s3` charter header** should be corrected in `amoeba-lab`.
+
+**What changed.** The program now runs on a ladder of environments ([environments.md](environments.md)): AV Petri (L0), AV Gridworlds and Craftax (L1), ARC-AGI-3 (L2), audio-visual physics (L3), SoundSpaces houses (L4) and language (L5), with colony levels C0–C3. The first agent to graduate L0 (B11) is the baseline, and every later change must beat the baseline of its level before it moves up.
 
 ## Paper claims
 

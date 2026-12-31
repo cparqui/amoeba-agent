@@ -16,7 +16,7 @@ The goal is not a senior software engineer. The goal is an agent about as intell
 
 Pre-alpha. The basic PMDA loop and relational world model run end to end, and surprise can be scored with and without the model against a llama.cpp server. Surprise does not yet gate learning.
 
-The main line of the research program is small models trained for the loop ([Track B](docs/custom-models-track.md)); prompted off-the-shelf models stand in until each component passes its test ([roadmap](docs/roadmap.md)). No trained component is in this repository yet.
+The main line of the research program is an audio-visual JEPA cell built from small models trained for the loop ([Track B](docs/custom-models-track.md)). It is tested on a ladder of [environments and levels](docs/environments.md), starting with AV Petri, and the best agent at each level is the baseline the next change must beat ([roadmap](docs/roadmap.md)). The prompted off-the-shelf cell in `src/amoeba/` is kept as a reference. No trained component is in this repository yet.
 
 ## Quickstart
 

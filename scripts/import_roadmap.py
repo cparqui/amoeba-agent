@@ -6,7 +6,7 @@
 
 Idempotent: an epic is identified by its `roadmap:<ID>` label; existing ones are left alone (ids in labels use hyphens: A0-0-1) (changed roadmap text
 is reported, not overwritten) and missing dependencies are added. Labels written, which the heliograph campaign
-layer reads: initiative:<slug>, kind:experiment|build, track:A|B, rphase:<n>, roadmap:<ID>, repo:<name>,
+layer reads: initiative:<slug>, kind:experiment|build, track:A|B (builds are A unless listed under build_track), rphase:<n>, roadmap:<ID>, repo:<name>,
 needs:charter (experiment without a series yet), needs:plan (build epic without leaf tasks).
 Each needs:charter experiment epic also gets a child task `Draft charter for <id>` (labels role:researcher, repo:amoeba-lab,
 phase:charter, charter:<id>; description quotes goal, exit criteria, stop rules and datasets verbatim, then ends with a
@@ -185,6 +185,7 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
     no_build = set(cfg.get("no_build_dep") or [])
     costs = cfg.get("costs") or {}
     sections = phase_sections(roadmap_text)
+    build_track = cfg.get("build_track") or {}   # P id -> track label, for builds that are not Track A
 
     def gpu(rid: str) -> dict[str, float]:
         return {"gpu_h": float(costs.get(rid, DEFAULT_GPU_H))}
@@ -195,9 +196,11 @@ def build_epics(roadmap_text: str, track_text: str, cfg: dict) -> list[Epic]:
         body += [f"- {d}" for d in p["deliverables"]] or ["- (none listed)"]
         if p["environments"]:
             body += ["", "## Environments"] + [f"- {e}" for e in p["environments"]]
-        epics.append(Epic(f"P{p['n']}", f"Phase {p['n']} build: {p['title']}", "build", "A", p["n"],
+        pid = f"P{p['n']}"
+        default_needs = [f"P{p['n'] - 1}"] if p["n"] > 0 else []
+        epics.append(Epic(pid, f"Phase {p['n']} build: {p['title']}", "build", build_track.get(pid, "A"), p["n"],
                           "\n".join(body), "amoeba-agent",
-                          needs=[f"P{p['n'] - 1}"] if p["n"] > 0 else [], needs_plan=True,
+                          needs=list(cfg.get("needs", {}).get(pid, default_needs)), needs_plan=True,
                           cost={"build_h": float(costs.get(f"P{p['n']}", DEFAULT_BUILD_H))}))
     for e in exps:
         body = [e["text"], "", f"Source: docs/roadmap.md, Phase {e['phase']} exit criteria."]

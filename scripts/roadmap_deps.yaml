@@ -17,19 +17,33 @@ no_build_dep: [A0.0.1, A0.0.2, A1.3.1, A6.1, A6.2]
 # P-phase build epic. List an id here to override (keyed by roadmap id; the value is gpu_h, or build_h for P ids).
 costs: {}
 
+# Build epics that belong to Track B (all others are labelled track:A).
+build_track:
+  P7: B
+
 # Phase to rank Track B experiments in ("Runs alongside" in docs/roadmap.md).
 rphase:
   B0: 0
   B1: 1
   B2: 0
-  B3: 1
-  B4: 1
+  B3: 7
+  B4: 7
   B5: 6
-  B6: 1
+  B6: 7
   B7: 4
   B8: 1
   B9: 1
   B10: 1
+  B11: 7
+  B12: 7
+  B13: 7
+  B14: 7
+  B15: 7
+  B16: 7
+  B17: 7
+  B18: 7
+  B19: 7
+  B20: 7
 
 # <experiment>: [experiments it waits for]
 needs:
@@ -38,13 +52,26 @@ needs:
   A4.4: [A1.9, A4.3]            # "Builds on A1.9 and A4.3"
   A6.1: [A2.3, A2.6]            # "can start once A2.3 sleep consolidation and A2.6 verified consolidation work"
   A6.2: [A2.6]                  # "(confirmation, gated on A2.6)"
+  # Phase 7 (AV Petri workbench) is the main line's build; it does not wait for the frozen Track A phases
+  P7: []
   # inferred from docs/custom-models-track.md setups; remove any that are wrong
   B2: [B0]                      # decoder on frozen latents
-  B3: [B0]                      # frozen world model
+  B3: [P7]                      # frozen AV world model on AV Petri, built in Phase 7 (B0 folded into B3's pass criteria)
   B4: [B3]                      # B3 + B4 gate together; B4 builds on the conditioning path
   B5: [B4]                      # "Writer trained on B4's accepted edits"
-  B6: [B0]                      # latent world model for expected-free-energy scoring
-  B7: [B4]                      # cells with memory trained apart
+  B6: [B3]                      # expected-free-energy scoring needs the frozen world model
+  B7: [B17]                     # latent consensus is tried at C1, after C0
+  # the ladder of levels (docs/environments.md): a level opens when the one below graduates
+  B11: [B3, B4, B6]             # L0 graduation
+  B12: [B11]                    # L1
+  B13: [B12]                    # L2
+  B14: [B13]                    # L3
+  B15: [B14]                    # L4
+  B16: [B15]                    # L5
+  B17: [B11]                    # C0 opens after L0
+  B18: [B12, B17]               # C1 opens after L1 and C0
+  B19: [B18]                    # C2
+  B20: [B15, B19]               # C3 opens after L4 and C2
 
 # Free-text notes carried into the epic description.
 notes:

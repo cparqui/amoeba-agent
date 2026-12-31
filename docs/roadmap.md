@@ -23,138 +23,123 @@ The goal is to show that enough intelligence to run a PMDA loop can be had from 
 2. **Weights change during sleep and between generations**, from experience the world has verified.
 3. **Cells share a base model.** They differ by graph and genome, and later by small adapters. This is what makes a population affordable on one GPU.
 4. **The consensus world model is symbolic first.** A shared relation graph needs no training to work across cells. Latent consensus (B7) is an optimization of it.
-5. **Track B replaces a component only when it passes its gate**, and no milestone waits on Track B. Track A with pretrained models is the direct route to every hypothesis.
+5. **The main line is an audio-visual JEPA cell (Track B).** Track A, the cell built from prompted SLMs, is frozen as a reference: it runs only A1.3.1 as an oracle for M1, the LM-scorer arm in head-to-head comparisons, and the graph writer's proposals for text. Its remaining series pause.
+6. **Climb the ladder of [environments and levels](environments.md).** A change moves up a level only if it beats that level's baseline on the held-out split at equal or lower compute and does not regress on lower levels. The agent that graduates a level becomes its baseline.
+7. **Senses come before language.** Cells start with video and audio. Text comes later, as a third stream and as something the world model renders, not as the substrate.
 
 ## Trajectory
 
+Two stages. First, build one audio-visual JEPA cell and make it work on level L0 (AV Petri); that cell becomes the **baseline**. Then climb the [ladder of environments](environments.md): every change has to beat the current baseline at the current level before it moves up a level.
+
 ```mermaid
 flowchart LR
-    M0[M0 Loop runs on small models] --> M1[M1 The graph carries signal]
-    M1 --> M2[M2 One cell learns]
-    M2 --> M3[M3 Cell lives and acts]
-    M2 --> M4[M4 Experience becomes weights]
-    M2 --> M5[M5 Selection improves cells]
-    M5 --> M6[M6 Colony consensus]
-    M3 --> M7[M7 Continual swarm learning]
-    M4 --> M7
-    M6 --> M7
-    P["Perception line (parallel)"]
-    M0 --> P
+    R0[R0 Workbench and AV Petri] --> R1[R1 Graph lowers surprise, frozen weights]
+    R1 --> R2[R2 Memory grows in the graph]
+    R2 --> R3[R3 Full cell lives and acts = L0 baseline]
+    R3 --> L1[L1 AV Gridworlds and Craftax]
+    L1 --> L2[L2 ARC-AGI-3]
+    L2 --> L3[L3 AV physics]
+    L3 --> L4[L4 SoundSpaces houses]
+    L4 --> L5[L5 Language]
+    R3 --> C0[C0 Split-view AV Petri]
+    L1 --> C1[C1 Multi-agent Craftax]
+    C0 --> C1
+    C1 --> C2[C2 Melting Pot]
+    L4 --> C3[C3 Continual swarm]
+    C2 --> C3
 ```
 
-| Milestone | Track A (on the critical path) | Track B (replaces a part when its gate passes) |
+### Stage 1: build the baseline cell on L0
+
+| Step | Build | Exit | Experiments | Estimate |
+|---|---|---|---|---|
+| **R0** | Phase 7: the `amoeba-models` package (own `src/`, optional `models` group), AV Petri, rollouts with randomized rules, train and eval commands on the existing MLflow tracking, `Scorer` adapter. Built only as far as R1 needs | A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine; evaluation repeats across seeds | none | 1–2 weeks |
+| **R1** | Tiny trained audio-visual encoder (1–5M parameters); action- and graph-conditioned predictor with a Gaussian head; hand-written true and false rule relations | B3 passes on held-out rule instances with frozen weights, and the frozen world model meets the B0 thresholds | B3; A1.3.1 alongside as the oracle | 2–3 weeks |
+| **R2** | Edit acceptance (ΔJ on a replay window, held-out check); proposals from a rule enumerator, so no language model runs in the loop | B4 passes; resetting the graph restores the surprise | B4 | 2–3 weeks |
+| **R3** | Expected-free-energy Decide; drive function in the genome; affordances as s-expression signatures | B6 passes and the cell graduates L0 (B11). It is the first baseline | B6, B11 | 2–3 weeks |
+
+**Stop rule.** If R1 cannot get ΔS > 0 with frozen weights after 3 rounds, the owner reviews the plan. A1.3.1 then shows whether the problem is the substrate (the graph helps an LM scorer but not the latent one) or the thesis (it helps neither).
+
+### Stage 2: climb the levels
+
+| Level | Opens when | Experiments | Also run there |
+|---|---|---|---|
+| L1 AV Gridworlds, Craftax | L0 graduated | B12 | B5 (learned writer) and sleep consolidation; first populations with variation and selection |
+| C0 split-view AV Petri | L0 graduated | B17 | Cross-verified consensus with majority voting as a control |
+| L2 ARC-AGI-3 | L1 graduated | B13 | |
+| C1 multi-agent Craftax | L1 and C0 graduated | B18 | B7 (latent consensus); B9 and B10 size the cells first |
+| L3 AV physics | L2 graduated | B14 | B1: the audio-visual encoder at scale, or an adopted pretrained one |
+| C2 Melting Pot | C1 graduated | B19 | |
+| L4 SoundSpaces houses | L3 graduated | B15 | |
+| C3 continual swarm | L4 and C2 graduated | B20 | |
+| L5 Language | L4 graduated | B16 | B8 and B2: text as a third stream and a renderer |
+
+### Milestones on the ladder
+
+The milestones and hypotheses keep their meaning; each is now shown at a level.
+
+| Milestone | Shown at | Replaces, on Track A |
 |---|---|---|
-| M0 | A0.0–A0.7 | B0 (surprise), B2 (perceive) |
-| M1 | A1.3.1 | B3 (world model with a graph input) |
-| M2 | A1.1–A1.9 | B4 (frozen world model, growing graph) |
-| M3 | A2.1–A2.5 | B6 (latent Decide) |
-| M4 | A2.6, A6.1–A6.3 | B5 (learned graph writer) |
-| M5 | A3.1–A3.4 | none |
-| M6 | A4.1–A4.5 | B7 (latent consensus) |
-| M7 | A5.1–A5.5 | none |
-| Perception line, alongside M1 and M2 | A6.4, A6.5 | B1 (multisensory), B8 (text), B9 (resolution), B10 (vocabulary) |
+| M0 the loop runs on small models (H0) | R0–R3 | A0.0–A0.7 |
+| M1 the graph carries signal | R1 (B3) | A1.3.1, which stays as the oracle |
+| M2 one cell learns (H1) | R2 (B4), confirmed at L1 | A1.1–A1.9 |
+| M3 the cell lives and acts | R3 (B6, B11) | A2.1–A2.5 |
+| M4 experience becomes weights (H4) | L1 | A2.6, A6.1–A6.3 |
+| M5 selection improves cells (H2) | L1 | A3.1–A3.4 |
+| M6 colony consensus (H3) | C0–C2 | A4.1–A4.5 |
+| M7 continual swarm learning (H5) | C3 | A5.1–A5.5 |
 
-Experiments keep their phase numbers below. Milestones say what each one is for and what has to be true before the next.
+Track A experiments keep their definitions in Phases 0–6 below. They are run again on the latent cell where a level needs them, with the same IDs and the level stated.
 
-### M0: the loop runs on small models
-
-- **Done when:** a cell steps reliably; scoring cost, noise and memory per cell are measured; and perception is accurate enough **on the observations of the environments in use**. The A0.0.1 bar (0.8 on general text) stays open and does not block M1 or M2.
-- **Track B:** B0 offers a cheaper scorer; B2 a perceiver with no language model in it.
-- **If it fails:** change models or quantization, or fine-tune a perceiver (the owner's decision).
-
-### M1: the graph carries signal
-
-- **Done when:** A1.3.1 passes. A true rule in the world model lowers surprise where it applies and nowhere else, and a false rule does not.
-- **Why first:** every later milestone assumes it, and it needs no learning machinery and no training. It does need the scorer to see the previous observation and the action, as [architecture.md](architecture.md) specifies; today it sees only the world model.
-- **Track B:** B3 asks the same of a small frozen world model. Start it once A1.3.1 shows what a positive result looks like.
-- **If it fails:** fix how the graph reaches the scorer (rendering, prompt, model size) before building anything on top.
-
-### M2: one cell learns (H1)
-
-- **Build:** surprise gating, replay-window edit acceptance and credit (Phase 1 deliverables).
-- **Done when:** excess bits fall toward zero (A1.1, A1.2), and PMDA beats PDA and summary memory at equal compute (**A1.4, the headline result**).
-- **Track B:** B4 repeats it with all weights frozen around the hybrid writer.
-- **If it fails:** this is the central claim. Review the design before going to populations.
-
-### M3: the cell lives and acts
-
-- **Done when:** the behavior suite passes, curiosity beats the dark room, sleep keeps the model bounded (A2.1–A2.3), and PMDA holds up in a second embodiment (A2.4, A2.5).
-- **Track B:** B6 replaces prompted Decide.
-- **If it fails:** populations can still start from a cell that passed M2 in environments with simple action choice.
-
-### M4: experience becomes weights (H4)
-
-- **Done when:** fine-tuning on verified transitions lowers held-out excess bits and self-labelled training does not (A2.6), then consolidated relations can be removed at no cost (A6.1, A6.2).
-- **Start early:** A2.6 tests an assumption the whole design rests on, at small scale. Run it as soon as the training script exists.
-- **Track B:** B5 distills the writer from accepted edits.
-- **If it fails:** the swarm learns through its graphs and genomes only; drop sleep training from M7.
-
-### M5: selection improves cells (H2)
-
-- **Done when:** at least one mutation operator gives sustained gains, and an archive with inheritance recovers from change better than fitness alone (A3.1–A3.4).
-- **If it fails:** run colonies (M6) from hand-written genomes.
-
-### M6: colony consensus (H3)
-
-- **Done when:** cross-verified consensus beats naive merging, no sharing and majority voting on the partial-view dish (A4.3), and colonies specialize and converge on a vocabulary (A4.1, A4.2, A4.4), and many cells with small views match or beat one that sees everything, at equal total compute (A4.5). Cells cooperate by exchanging graph relations, so different views need no shared embedding.
-- **Track B:** B7 moves cross-verification into latent space.
-- **If it fails:** share by horizontal transfer between independent cells and treat consensus as open.
-
-### M7: continual swarm learning (H5)
-
-- **Done when:** A5.5 passes: after each change in the world, the whole system recovers faster than it does with consensus, selection or consolidation switched off. A5.1–A5.4 establish that colonies can develop and stay healthy long enough to measure it.
-
-### Perception line: our own joint-embedding layers
-
-Owning the perception encoder is a goal of its own, pursued beside M1 and M2. It starts from pretrained bases and trains joint-embedding and prediction layers over them; it does not train an encoder from nothing.
-
-- **B8, text.** Trained layers over a frozen pretrained text model, on the observations of the text environments, compared with using that model directly.
-- **B1, multisensory.** Projections and a predictor over frozen pretrained audio, video and transcript stems.
-- **One shared space.** B1 and B8 train separate spaces. B8 is meant as the text side of B1's: once both have run, align B8 with B1's transcript side and check that paired inputs retrieve each other.
-- **B9 and B10, how small can a cell's view be?** Curves of ability against input resolution (B9) and against the number of words and relations a cell can use (B10). Run them before deciding how many cells a colony needs (A4.5).
-- **Priority:** no milestone waits on this line, and M1 goes first when they compete for the GPU.
-- **Adopting a result:** an encoder that passes replaces the perceptual base through the same interfaces as other Track B parts. Its weights are fixed while a cell is awake, like any other.
-- **If it fails:** keep the pretrained model as it is.
-
-## Status (2026-12-29)
+## Status (2026-12-30)
 
 | Experiment | State |
 |---|---|
 | Phase 0 build (environments, scorer, step log, benchmark) | done |
 | A0.0.1, A0.0.2 | closed, bar not met (A0.0.1 best tuning figures 0.69 precision, 0.69 recall against 0.8) |
 | A0.1 | closed, not met |
-| A0.2–A0.6 | series started, open |
-| B0 | passed, tuning and held-out. The passing model prices words and keeps training while it scores, so it is not the latent world model of the design and breaks design rule 1. Whether to use it as is remains open |
-| B2 | first series finished; no round passes all bars |
-| B3 | charter drafted; waits for its world model |
+| A0.2–A0.6 | paused (Track A frozen as reference) |
+| A1.3.1 | to run as the oracle for R1; possible since the scorer sees the previous observation and action (PR #28) |
+| B0 | passed for an adaptive scorer; does not count as the latent gate. Its thresholds become part of R1's exit, with frozen weights. Evidence in [reframe-review.md](reframe-review.md) |
+| B2 | first series finished; no round passes all bars; resumes at L5 |
+| B3 | charter to be redone for AV Petri (R1) |
+| Phase 7 build (R0) | next |
 | Everything else | not started |
 
-## Two tracks
+## Tracks
 
-The tracks are two ways to build the same cell. The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer. Two tracks run in parallel toward it.
+The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer.
 
-- **Track A: harness on off-the-shelf models.** Phases 0–5 below. Every stage is a prompted small language model and surprise comes from a base model's log-probabilities. It tests the loop, the relational world model and colonies without training anything.
-- **Track B: custom models.** Experiments B0–B10 in [custom-models-track.md](custom-models-track.md). It adapts or trains an encoder and world model (from a pretrained perceptual base where one fits), then distills the writer, and swaps each component into the harness through an existing interface (`Scorer`, Perceive, Model, Decide) only when its gate passes.
+- **Track B, the main line.** Experiments B0–B20 in [custom-models-track.md](custom-models-track.md). It builds the audio-visual JEPA cell and takes it up the ladder of levels.
+- **Track A, the reference.** The prompted-SLM cell of Phases 0–6. Frozen: it runs A1.3.1 as an oracle, gives the LM-scorer arm in head-to-head comparisons, and proposes graph edits where the world is text. Its other series pause.
 
-The tracks meet in a **hybrid cell**: Track A's SLM proposes graph edits, Track B's world model scores them and drives Decide. Track A does not pause for Track B at any gate.
-
-| Track B experiment | Question | Gates | Runs alongside |
+| Track B experiment | Question | Level | Gates |
 |---|---|---|---|
-| B0 | Is latent prediction error a usable surprise signal, cheaper than LM log-probs? (about 2 weeks) | Latent `Scorer` | A0.3, A0.5 |
-| B1 | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Multisensory cells | Phase 1, A6.4 |
-| B2 | Can a decoder read s-expressions out of latents at A0.0.1 fidelity? | Latent Perceive | A0.0.1, A1.9 |
-| B3 | Does the graph earn ΔS through the conditioning path? | Hybrid cell | A1.3 |
-| B4 | Does memory keep improving prediction as the graph grows around frozen weights? | Hybrid cell | A1.1, A1.2 |
-| B5 | Can a learned writer replace the SLM Model stage? | Latent Model stage | A6.5 |
-| B6 | Does latent Decide pass the behavior suite and escape the dark room? | Latent Decide | A2.1, A2.2, A1.4 |
-| B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | Latent consensus | A4.3, A4.4 |
-| B8 | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | Latent Perceive and `Scorer` for text | M1, M2 |
-| B9 | How fast does a cell's ability fall as input resolution is reduced? | Sizing colony views | A4.5, A6.4 |
-| B10 | What is the smallest useful vocabulary of words and relations? | Sizing cells | A1.9, A4.4 |
+| B0 | Is latent prediction error a usable surprise signal, cheaper than LM log-probs? | before L0 | Folded into R1 |
+| B1 | Does an audio-visual encoder learn aligned, predictive latents on consumer hardware? | L3 | Encoder at scale |
+| B2 | Can a decoder read s-expressions out of latents? | L5 | Latent Perceive for text |
+| B3 | Does the graph earn ΔS through the conditioning path, with frozen weights? | L0 (R1) | M1 |
+| B4 | Does memory keep improving prediction as the graph grows around frozen weights? | L0 (R2) | M2 |
+| B5 | Can a learned writer replace the rule enumerator and the SLM proposer? | L1 | Latent Model stage |
+| B6 | Does latent Decide pass the behavior suite and escape the dark room? | L0 (R3) | M3 |
+| B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | C1 | Latent consensus |
+| B8 | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | L5 | Text stream |
+| B9 | How fast does a cell's ability fall as input resolution is reduced? | before C1 | Sizing colony views |
+| B10 | What is the smallest useful vocabulary of words and relations? | before C1 | Sizing cells |
+| B11 | Does the full audio-visual JEPA cell graduate L0? | L0 | First baseline |
+| B12 | Does the cell graduate L1? | L1 | L2 opens |
+| B13 | Does the cell graduate L2? | L2 | L3 opens |
+| B14 | Does the cell graduate L3? | L3 | L4 opens |
+| B15 | Does the cell graduate L4? | L4 | L5 and C3 open |
+| B16 | Does the cell graduate L5? | L5 | |
+| B17 | Does a colony graduate C0? | C0 | C1 opens |
+| B18 | Does a colony graduate C1? | C1 | C2 opens |
+| B19 | Does a colony graduate C2? | C2 | C3 opens |
+| B20 | Does a swarm graduate C3? | C3 | H5 shown |
 
 ## Phase 0: Harness and baselines
 
-*Phases 0–5 are Track A. Phase 6 is shared: Track B delivers its models early when its gates pass.*
+*Phases 0–6 define Track A's experiments. Track A is frozen as a reference (design rule 5); these definitions stay so that experiments can be run again on the latent cell under the same IDs. Phase 7 is the build for the main line.*
 
 Get the loop running end to end and measure its cost before measuring learning.
 
@@ -318,6 +303,24 @@ Defaults adopted (following Buehler 2026): a shared trunk plus personal per-cell
 - A6.5 Trained encoders and decoders per stage: match general-model learning at a fraction of the latency
 
 Track B covers A6.4 (B1) and A6.5 (B2, B5) earlier; when those gates pass, the Phase 6 versions become confirmations at full scale, and the multisensory dish is built when B1 starts.
+
+## Phase 7: Model workbench and AV Petri
+
+The build for step R0 of the trajectory: what the audio-visual JEPA cell needs to train and be tested on level L0. Built only as far as B3 needs; later levels extend it.
+
+**Deliverables**
+- `amoeba-models` package with its own `src/` and an optional `models` dependency group (PyTorch); never imported by `agent.py`
+- Rollout generator for the petri family with `rule_color`, `rule_factor` and the sound mapping drawn at random per episode, and a fixed list of held-out rule instances
+- Train and eval commands logged to the existing MLflow tracking, with seeds and data splits recorded
+- Tiny audio-visual encoder (1–5M parameters) and an action- and graph-conditioned predictor with a Gaussian head, trained with the LeJEPA objective
+- Adapter from the predictor to the `Scorer` protocol, reporting S, S_base and ΔS
+- Level suite for L0 (tuning and held-out splits, metrics, per-step budget), following [environments.md](environments.md)
+
+**Environments**
+- AV Petri: the petri grid rendered as a small image, with procedural sound for steps, eating, a tone per food colour and a low-energy hum; variants with the hidden rule in sight only, in sound only, and across both
+
+**Exit criteria**
+- A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine, and evaluation repeats across seeds
 
 ## Related evidence
 

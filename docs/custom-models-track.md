@@ -1,8 +1,8 @@
 # Track B: custom models
 
-Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It is the main line of the program: its gates set the order of work, and experiments move to its models as the gates pass. Track A (the harness on off-the-shelf models, Phases 0–5 of the [roadmap](roadmap.md)) is the stand-in and baseline until then, and does not stop while a gate is open.
+Track B builds and trains the custom models of the target architecture, [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model, a learned graph writer and an action renderer. It is the main line of the program: an audio-visual JEPA cell, built on AV Petri and then taken up the ladder of [environments and levels](environments.md), where each level's best agent is the baseline the next change must beat. Track A (the harness on off-the-shelf models, Phases 0–6 of the [roadmap](roadmap.md)) is frozen as a reference: an oracle for B3 (A1.3.1), the LM-scorer comparison arm, and the proposer of graph edits where the world is text.
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-30)
 
 No Track B component is in this repository or used by the harness. Records are in `amoeba-lab`, on the branch named.
 
@@ -10,7 +10,7 @@ No Track B component is in this repository or used by the harness. Records are i
 |---|---|---|
 | B0 | Series `b0-s3` met all five thresholds on the tuning and held-out splits with a word-level code-length scorer that updates its weights while it scores. It is not the latent world model described here. With weights frozen (a diagnostic the series did not score; scored in [reframe-review.md](reframe-review.md), tuning split) it detects no change, and its pooled correlation falls from 0.91 to between 0.04 and 0.39 over four pretraining runs (LM: 0.38) | `exp/b0-s3`: `docs/logbook/b0-s3.md`, `workflows/experiment/series/b0-s3/rounds/03/` |
 | B2 | Series built; the branch holds no scored round | `exp/b2`: `docs/logbook/b2.md`, `workflows/experiment/series/b2/rounds/01/run.log` |
-| B3 | Charter ready for review; its graph-conditioned frozen world model is not built | `charter/b3`: `workflows/experiment/series/b3/CHARTER.md` |
+| B3 | Charter to be redone for AV Petri; its world model is part of the Phase 7 build | `charter/b3`: `workflows/experiment/series/b3/CHARTER.md` (text-world version) |
 | B1, B4–B7 | No series branch | |
 
 ## Main line and stand-in
@@ -53,27 +53,37 @@ Track B's experiment code is in `amoeba-lab` (`lab/latent/`, on experiment branc
 
 ## Experiments
 
-Each experiment gates the next one in its column. B0–B6 build a single cell; B7 is the colony question. B1 and B8–B10 form the perception line, which runs in parallel and which nothing else waits on.
+B3, B4 and B6 build the audio-visual cell on AV Petri (level L0 of [environments.md](environments.md)), and B11 is its graduation from L0, which makes it the first baseline. B12–B16 are graduation tests for levels L1–L5 and B17–B20 for colony levels C0–C3: each is passed by the best agent at that level, which must beat the level's baseline on the held-out split at equal or lower compute and not regress on lower levels. B1, B2 and B5 and B7–B10 run at the level named in the roadmap's Tracks table.
 
 | ID | Question | Setup | Pass criteria | Track A counterpart |
 |---|---|---|---|---|
 | **B0** | Is latent prediction error a usable surprise signal? | Tiny encoder + world model (≤ 20M) pretrained on line-world, null-replay and calibration streams (series `b0-s3` also used invented template streams) | Spearman correlation of latent S with `H_true` ≥ the LM scorer's, pooled over the non-change streams; mean S on the deterministic stream ≤ 0.1 × the std of S on the random stream; a rule change seen within 3 red foods against the unchanged twin stream, not after the LM, on every seed; no alarm before the change; ≤ 10% of the LM scorer's per-step time. Steps 0–199 are start-up and set neither detection bar nor alarm limit | A0.3, A0.5 |
-| **B1** | Does a three-stream (audio, video, transcript) encoder learn aligned, predictive latents on consumer hardware? | Frozen pretrained stems + trained projections and predictor on talking video with speech | Cross-modal retrieval R@1 well above chance per pair; anomaly AUROC ≥ 0.9 for audio–video desync and swapped transcripts | A6.4 |
+| **B1** | Does an audio-visual encoder learn aligned, predictive latents on consumer hardware? | At L3: an audio-visual JEPA (AV-JEPA or MJEPA recipe, or an adopted pretrained encoder such as JEP-AV) trained or adapted on generated ThreeDWorld scenes and a subset of natural audio-visual video; a transcript stream is added at L5 | Cross-modal retrieval R@1 well above chance per pair; anomaly AUROC ≥ 0.9 for audio–video desync; it replaces the tiny L0 encoder only if the L3 baseline improves | A6.4 |
 | **B2** | Can a decoder read the internal language out of latents? | Decoder from latents to s-expressions on frozen latents, scored with A0.0 data and scorers | Fidelity and consistency within 10 points of the best A0.0.1 perceiver at a fraction of its latency | A0.0.1, A1.9 |
-| **B3** | Does the graph earn ΔS through the conditioning path? | Hand-written true rules as relations, frozen world model | ΔS > 0 on rule-governed steps, ≈ 0 elsewhere | A1.3 |
-| **B4** | Does memory grow outside a fixed model? (central claim) | All weights frozen; hybrid writer (SLM proposals, ΔJ acceptance) over a long lifetime | Held-out excess surprise keeps falling as \|G\| grows; resetting G restores it | A1.1, A1.2 |
+| **B3** | Does the graph earn ΔS through the conditioning path? | AV Petri (L0). Tiny audio-visual encoder and action- and graph-conditioned predictor pretrained on petri-family rollouts with randomized rules, then frozen; tested on held-out rule instances with hand-written true and false rule relations | On held-out rule instances: ΔS > 0 on rule-governed steps, ≈ 0 elsewhere, ≤ 0 for a false rule; the frozen world model also meets the B0 thresholds | A1.3 |
+| **B4** | Does memory grow outside a fixed model? (central claim) | AV Petri (L0). All weights frozen; edits proposed by a rule enumerator and accepted by ΔJ on a replay window and a held-out check, over a long lifetime; the SLM proposer is the comparison arm where the world is text | Held-out excess surprise keeps falling as \|G\| grows; resetting G restores it | A1.1, A1.2 |
 | **B5** | Can a learned writer replace the SLM, and are s-expressions the better output format? | Writer trained on B4's accepted edits (converted from JSON through the typed schemas); arms: s-expression vs JSON output at equal decoder size | Acceptance rate and final J match the SLM writer at a fraction of its latency. Format hypothesis holds if s-expressions match or beat JSON on validity and acceptance with fewer tokens per edit | A6.5 |
-| **B6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite; β > 0 escapes the dark room; beats Track A's Decide at equal compute | A2.1, A2.2, A1.4 |
+| **B6** | Does latent Decide behave? | Drive function in the genome, expected-free-energy action scoring | Passes chemotaxis and homeostasis from the behavior suite on AV Petri; β > 0 escapes the dark room; beats Track A's Decide at equal compute | A2.1, A2.2, A1.4 |
 | **B7** | Do cells trained apart agree up to a rotation? | 3–4 cells on disjoint data or stream subsets; orthogonal Procrustes; cross-verification in latent space vs over text | Post-rotation alignment per pair; latent cross-verification matches or beats text cross-verification on A4.3's setup at lower cost | A4.3, A4.4 |
 | **B8** | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | Frozen pretrained small text model; a projection and an action-conditioned predictor trained with the LeJEPA objective (SIGReg) on environment streams with varied rules, evaluation seeds excluded | Proposed, to be fixed at charter: with all weights frozen, latent S ranks `H_true` within each environment at least as well as the pretrained model's own log-probabilities on the same context, detects rule changes no later, and costs no more per step | A0.5, A6.5 |
 | **B9** | How fast does a cell's ability fall as input resolution is reduced? | A rendered petri dish with known state; a frozen small pretrained vision model with a small trained readout; images downsampled or cropped in steps | No pass mark: report accuracy of the recovered state (positions, food colour, energy) and time per step against resolution, and where accuracy drops sharply | A6.4 |
 | **B10** | What is the smallest useful vocabulary of words and relations? | Pretrained text models on environment observations, with the words in observations and the relations in the ontology restricted in steps; the model's token vocabulary is unchanged | No pass mark: report excess bits and knowledge-graph precision and recall against vocabulary size, and where they drop sharply | A1.9, A4.4 |
+| **B11** | Does the full audio-visual JEPA cell graduate level L0? | AV Petri (L0) suite: B3, B4 and B6 together in one cell with frozen weights; sight-only, sound-only and cross-modal rule variants | Meets the L0 exit bar in environments.md; the cell becomes the first baseline | A1.4 |
+| **B12** | Does the cell graduate level L1? | AV Gridworlds (several rules, scheduled changes) and Craftax-Classic with an event-sound wrapper | Meets the L1 exit bar; beats the L0 baseline carried up, at equal compute, without regressing on L0 | A1.6, A2.3, A3.1 |
+| **B13** | Does the cell graduate level L2? | ARC-AGI-3 public games; no pretraining on ARC games | Meets the L2 exit bar: action efficiency and levels completed beat the baseline | A2.5 |
+| **B14** | Does the cell graduate level L3? | IntPhys 2 scored by surprise; ThreeDWorld scenes with PyImpact impact sounds, passive then interactive | Meets the L3 exit bar: violation-of-expectation accuracy beats the baseline; material and mass relations lower the surprise of impacts | A6.4 |
+| **B15** | Does the cell graduate level L4? | SoundSpaces 2.0 houses: navigation to image and sound goals, unseen houses held out | Meets the L4 exit bar; reported next to AVJ-WM-B | A2.1 |
+| **B16** | Does the cell graduate level L5? | Transcripts as a third stream; a language renderer from the world model; text worlds through the renderer | Defined when L4 graduates; the prompted-SLM cell is the reference | A2.4 |
+| **B17** | Does a colony graduate level C0? | Split-view AV Petri: one cell hears and one sees, or each sees one quadrant | Cross-verified consensus finds a rule no single cell observes; the colony beats the best single cell at equal total compute; majority voting is the control | A4.3 |
+| **B18** | Does a colony graduate level C1? | Multi-Agent Craftax and split-view AV Gridworlds | Beats the best single cell at equal total compute; specialization measured as in A4.1 | A4.1, A4.4, A4.5 |
+| **B19** | Does a colony graduate level C2? | Melting Pot substrates and scenarios | Melting Pot scenario scores beat the colony baseline | A4.2 |
+| **B20** | Does a swarm graduate level C3? | Several cells in SoundSpaces houses, with scheduled changes at every lower level | After each change the swarm recovers faster than with consensus, selection or sleep consolidation switched off | A5.5 |
 
 B8 trains only the new layers, so its result shows what joint-embedding training adds to the pretrained base. B1 and B8 train separate embedding spaces. B8 is meant as the text side of B1's: once both have run, its outputs are aligned with B1's transcript side, and paired inputs (the same sentences, and rendered petri frames with their text) should retrieve each other well above chance.
 
-B9 builds the rendered petri dish when it starts: an image of the grid, the food and the energy, with the underlying state known. A4.5 later uses it for cells with partial views.
+B9 uses AV Petri from the Phase 7 build: an image of the grid, the food and the energy, with the underlying state known. C0 and A4.5 use it for cells with partial views.
 
-B1 and B7 need the multisensory dish (one resource visible only in images, another only in sound), built when B1 starts rather than in Phase 6.
+AV Petri's sight-only and sound-only rule variants (Phase 7) take the place of the multisensory dish from L0 on.
 
 ## Decision gates
 
@@ -82,13 +92,15 @@ B1 and B7 need the multisensory dish (one resource visible only in images, anoth
 | B0 (about 2 weeks) | Pass | Latent scorer becomes a supported `Scorer`; Track A reports both scorers in A0.3/A0.5 |
 | | Fails on correlation, wins on cost | Latent scorer as a cheap pre-filter; escalate to the LM scorer on high surprise |
 | | Fails | The owner reviews whether Track B stays the main line; no experiment changes model |
-| B3 + B4 | Pass | The hybrid cell becomes the default cell from Phase 1 on, in environments its world model was pretrained for; the Track A cell is kept as the comparison arm |
-| | Either fails | The owner reviews whether Track B stays the main line; Phase 1 stays on Track A models |
+| B3 + B4 | Pass | Continue to B6 and B11 on AV Petri; the Track A cell is kept as the comparison arm |
+| | B3 fails after 3 rounds | The owner reviews the plan; A1.3.1 shows whether the problem is the substrate or the thesis |
 | B2 + B5 | Pass | SLMs leave the Perceive and Model stages of the default cell; they stay for language-facing actions and in the comparison arm |
 | B6 | Pass | Latent Decide replaces prompted Decide |
-| B7 | Pass | Latent alignment becomes the default consensus substrate for Phase 4 |
+| B7 | Pass | Latent alignment becomes the default consensus substrate from C1 on |
+| B11 | Pass | The cell is the L0 baseline; levels L1 and C0 open |
+| B12, B13, B14, B15, B16, B17, B18, B19, B20 | Pass | The graduating agent becomes that level's baseline and the next level opens (environments.md) |
 
-**B0 on 2026-12-27.** Series `b0-s3` passed its thresholds. Whether that counts as the Pass row above is the owner's call, because the scorer that passed does not compute latent prediction error. Until that is decided, A0.3 and A0.5 use the LM scorer alone.
+**B0, decided 2026-12-30.** Series `b0-s3` passed its thresholds with an adaptive word-level scorer. It does not count as the latent gate: its thresholds become part of B3's pass criteria, met by the frozen world model on AV Petri. A0.3 and A0.5 keep the LM scorer alone.
 
 **Proposed, not approved.** Before the hybrid cell drops the LM scorer, its world model, with weights frozen, should also (a) meet the B0 thresholds and (b) report excess bits, through a decoder or a code length over observations. B3's thresholds check only where ΔS is positive and have no minimum effect size (`amoeba-lab` `charter/b3`: `workflows/experiment/series/b3/CHARTER.md`).
 
