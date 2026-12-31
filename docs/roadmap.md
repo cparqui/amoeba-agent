@@ -25,7 +25,7 @@ The goal is to show that enough intelligence to run a PMDA loop can be had from 
 4. **The consensus world model is symbolic first.** A shared relation graph needs no training to work across cells. Latent consensus (B7) is an optimization of it.
 5. **The main line is an audio-visual JEPA cell (Track B).** Track A, the cell built from prompted SLMs, is frozen as a reference: it runs only A1.3.1 as an oracle for M1, the LM-scorer arm in head-to-head comparisons, and the graph writer's proposals for text. Its remaining series pause.
 6. **Climb the ladder of [environments and levels](environments.md).** A change moves up a level only if it beats that level's baseline on the held-out split at equal or lower compute and does not regress on lower levels. The agent that graduates a level becomes its baseline.
-7. **Senses come before language.** Cells start with video and audio. Text comes later, as a third stream and as something the world model renders, not as the substrate.
+7. **Senses come before language.** A cell's interface is a camera and a microphone in, and motor, voice and display streams out ([Cell interface](latent-pmda.md#cell-interface)). Text comes later, at L5, as a further stream and as something the world model renders, not as the substrate. Names in the cell's s-expressions are indices into a vocabulary whose size the genome caps.
 
 ## Trajectory
 
@@ -125,7 +125,7 @@ The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an acti
 | B7 | Do cells trained apart agree up to a rotation, enabling latent cross-verification? | C1 | Latent consensus |
 | B8 | Do trained joint-embedding layers over a pretrained text model beat using that model directly? | L5 | Text stream |
 | B9 | How fast does a cell's ability fall as input resolution is reduced? | before C1 | Sizing colony views |
-| B10 | What is the smallest useful vocabulary of words and relations? | before C1 | Sizing cells |
+| B10 | What is the smallest useful vocabulary (the genome's cap on symbol indices)? | before C1 | Sizing cells |
 | B11 | Does the full audio-visual JEPA cell graduate L0? | L0 | First baseline |
 | B12 | Does the cell graduate L1? | L1 | L2 opens |
 | B13 | Does the cell graduate L2? | L2 | L3 opens |
@@ -310,6 +310,8 @@ The build for step R0 of the trajectory: what the audio-visual JEPA cell needs t
 
 **Deliverables**
 - `amoeba-models` package with its own `src/` and an optional `models` dependency group (PyTorch); never imported by `agent.py`
+- The cell's I/O contract: camera and microphone ticks in; motor calls, voice and display out; a body file declaring motor signatures; an environment adapter for AV Petri
+- Vocabulary table (index, embedding, optional label, usage) with a genome-set size cap; relations stored as indices
 - Rollout generator for the petri family with `rule_color`, `rule_factor` and the sound mapping drawn at random per episode, and a fixed list of held-out rule instances
 - Train and eval commands logged to the existing MLflow tracking, with seeds and data splits recorded
 - Tiny audio-visual encoder (1–5M parameters) and an action- and graph-conditioned predictor with a Gaussian head, trained with the LeJEPA objective

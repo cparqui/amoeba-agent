@@ -4,6 +4,10 @@ Amoeba's agents climb a ladder of environments. Each **level** is a set of envir
 
 Petri world is level 0, not the program. It stays because it is the one environment where everything is known (the rule, `H_true`, the state), so it is where a failure can be diagnosed.
 
+## One interface for every level
+
+Each level reaches the cell through the same interface ([Cell interface](latent-pmda.md#cell-interface)): camera frames and microphone audio in, one tick at a time; a motor call, voice and display out. An environment adapter renders the world into those streams and turns motor calls into the environment's own actions. A world with no sound (ARC-AGI-3) sends silence; internal state such as energy is shown and heard, not passed as numbers. Voice and display have no effect in single-cell levels except as a record of what the cell expects; from C0 on, other cells perceive them.
+
 ## The baseline ratchet
 
 1. **Fixed suites.** Each level has a tuning split and a held-out split (unseen rule instances, seeds, maps or games), fixed before any candidate runs on it.

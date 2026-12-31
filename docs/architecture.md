@@ -2,7 +2,7 @@
 
 This document describes the design of a single Amoeba cell and the tech stack it builds on. It records the decisions made so far. In `src/amoeba/agent.py` the loop, the relation store and the LM scorer are implemented; surprise gating and replay-window edit acceptance are not.
 
-It describes the **v0 cell** built from prompted off-the-shelf models (Track A). The **target cell** replaces those prompts with small trained models around the same loop and the same relational world model; it is specified in [latent-pmda.md](latent-pmda.md) and built in Track B ([custom-models-track.md](custom-models-track.md)), the main line of the program. No trained component is in this repository yet.
+It describes the **v0 cell** built from prompted off-the-shelf models (Track A). The **target cell** replaces those prompts with small trained models around the same loop and the same relational world model; its interface is a camera and a microphone in, and motor, voice and display streams out ([Cell interface](latent-pmda.md#cell-interface)). The v0 cell's text observations and JSON outputs were chosen to try small language models quickly; the target cell does not inherit them. It is specified in [latent-pmda.md](latent-pmda.md) and built in Track B ([custom-models-track.md](custom-models-track.md)), the main line of the program. No trained component is in this repository yet.
 
 ## Design principles
 
