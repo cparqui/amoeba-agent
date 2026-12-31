@@ -4,6 +4,8 @@ This is the cell Amoeba is aiming for. The v0 harness in `src/amoeba/agent.py` i
 
 Status: design. None of the networks specified here (`E_θ`, `F_φ`, `π_ψ`, `R_ω`) is built. The scorer that passed B0 is a different model ([custom-models-track.md](custom-models-track.md), Where it stands).
 
+The encoder and world model may start from pretrained weights where a suitable base exists; training them from scratch is not required (see the [roadmap goal](roadmap.md#goal-and-hypotheses)).
+
 ## Summary
 
 A cell is one shared encoder, one action-conditioned latent world model used three ways, and two renderers.
