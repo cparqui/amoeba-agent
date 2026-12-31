@@ -1,0 +1,185 @@
+{
+  "suite": "av-petri-l0",
+  "settings": {
+    "train_seed": 10000,
+    "train_episodes": 1000,
+    "train_steps": 64,
+    "eval_steps": 600,
+    "flip_step": 300,
+    "change_steps": 900,
+    "rule_weight": 0.16666666666666666
+  },
+  "held_out_pairs": [
+    [
+      0,
+      0.25
+    ],
+    [
+      2,
+      1.5
+    ],
+    [
+      4,
+      0.5
+    ],
+    [
+      1,
+      2.0
+    ],
+    [
+      3,
+      0.5
+    ],
+    [
+      5,
+      1.5
+    ]
+  ],
+  "per_step_budget": {
+    "active_parameters": null,
+    "latency_ms": null,
+    "memory_bytes_per_cell": null
+  },
+  "files": {
+    "change-final.jsonl": {
+      "sha256": "087a0bcdc1e2d8e866be6dd27a89f23fa2942568003f1be8a21033437aae85e7",
+      "lines": 5
+    },
+    "change-final.text.jsonl": {
+      "sha256": "b66d6a352bef93a9052926c098d288859b9fc842b1af14b98fb6a60720676479",
+      "lines": 4505
+    },
+    "change-tune.jsonl": {
+      "sha256": "6c70bc029a0ffb21654f2fb008c607162127f0f85876ca20aa40e94e92582ece",
+      "lines": 5
+    },
+    "change-tune.text.jsonl": {
+      "sha256": "2458a6ece47392b09fc3a9ac3d812bf0e43967492eb7b319df2c736b799a7341",
+      "lines": 4505
+    },
+    "deterministic.jsonl": {
+      "sha256": "edfee9ba72bd1e1b9fd55829cf51cc7b1f3a12651782814ef76b65f9914edab8",
+      "lines": 5
+    },
+    "deterministic.text.jsonl": {
+      "sha256": "07dcb7ccfff55f6d56e233e0da8b5653fd40387871127fe74bf46241a611c868",
+      "lines": 3005
+    },
+    "final-cross.jsonl": {
+      "sha256": "74e5f1db73e42b6f9094a2c01e36efffea7a28a41e1521a75aba1adc4c9de44a",
+      "lines": 5
+    },
+    "final-cross.text.jsonl": {
+      "sha256": "59e3b9c319205b50890b6b7f2d5fdad1a16fe6759a0215942e4978565580e36d",
+      "lines": 3005
+    },
+    "final-full.jsonl": {
+      "sha256": "36496279c1c54bcb4347de5fc6aa33bcf9b6328478f07ead5850404d66006ae2",
+      "lines": 5
+    },
+    "final-full.text.jsonl": {
+      "sha256": "3e5549058023d46c71921c8edb00fcd48c137e0382aafaabb84b4d395bf25bfc",
+      "lines": 3005
+    },
+    "final-sight.jsonl": {
+      "sha256": "ef2ca5a4e461540abe4e6dd62597ff580cf0c8ef8d19e22c08c65b68e91af28f",
+      "lines": 5
+    },
+    "final-sight.text.jsonl": {
+      "sha256": "e9567d1c64505646683c0b0a52e08fd295bc994c710ce9a72c448f511ec5e010",
+      "lines": 3005
+    },
+    "final-sound.jsonl": {
+      "sha256": "b8de44dfa0d78e03464e29649394eefd52738e7bb87f673cfaed93a2ce00b2ca",
+      "lines": 5
+    },
+    "final-sound.text.jsonl": {
+      "sha256": "59e3b9c319205b50890b6b7f2d5fdad1a16fe6759a0215942e4978565580e36d",
+      "lines": 3005
+    },
+    "harness/rule_governed.jsonl": {
+      "sha256": "d40433802bf1a6c47c523531b740a0961c2a665e460a7a4c2f06bbdac61d85d8",
+      "lines": 4060
+    },
+    "null-replay.jsonl": {
+      "sha256": "1b1fe1801d1a32a4e17b91488119d0dec60176cccab7361d0ffe35f5246e79b2",
+      "lines": 5
+    },
+    "null-replay.text.jsonl": {
+      "sha256": "b013ae96163b3af54b397580d2eaadbc3c1233bc0665c2a912b29c4e6056c247",
+      "lines": 3005
+    },
+    "random.jsonl": {
+      "sha256": "5f44180668611e59df1df119aa0ccf7a02760aa5d40d4242ba3ccae35d2831a9",
+      "lines": 5
+    },
+    "random.text.jsonl": {
+      "sha256": "c57f600db34802c83d60c552fea948b021f42dbc1ceea9e034349619f41cc37f",
+      "lines": 3005
+    },
+    "train-cross.jsonl": {
+      "sha256": "c29f78008efa853ac15cf1726fcb006da52b62ce2349655e64a051bcd02a978a",
+      "lines": 1000
+    },
+    "train-full.jsonl": {
+      "sha256": "ff9baa8888484c0b0999482dd6379df77bea07ccb6badd899e5bd35b38139eb5",
+      "lines": 1000
+    },
+    "train-sight.jsonl": {
+      "sha256": "10ba4647142582094d69492faf213161e049673a3b38bbc728a6c5dab65822f1",
+      "lines": 1000
+    },
+    "train-sound.jsonl": {
+      "sha256": "3c2631a48f7e4a93bc6175571c963ef5abe51f9a2f0e07d68bcb36e04504d4b9",
+      "lines": 1000
+    },
+    "tune-cross.jsonl": {
+      "sha256": "e857e2134fa1a4ffe2b969b97d6f5abb53592aa9558f1272b77ee6d80f548659",
+      "lines": 5
+    },
+    "tune-cross.text.jsonl": {
+      "sha256": "a53eecdb626eec2854e6c049fd16904b524773330382c81a419daca0a5634cff",
+      "lines": 3005
+    },
+    "tune-full.jsonl": {
+      "sha256": "c96cadf725a727d5d055a4069ec49cef298b0c218072c9e25d0740b5c0734b87",
+      "lines": 5
+    },
+    "tune-full.text.jsonl": {
+      "sha256": "a0b3bf68c8523c7345a3989830d7374cbb828becffbb3a5d49c196d59a69f37c",
+      "lines": 3005
+    },
+    "tune-sight.jsonl": {
+      "sha256": "0a9c6cf5244d2c31069329d9088408c64f0af50bccff02f217d8c9b1130062e5",
+      "lines": 5
+    },
+    "tune-sight.text.jsonl": {
+      "sha256": "e897991dac8d59a53c759e0e04cae7ab0f07a2b17c7ee763a4ccfecb5ed7ff49",
+      "lines": 3005
+    },
+    "tune-sound.jsonl": {
+      "sha256": "52fe6c3666590515d071445fce7c4b47a5a1aaf61a87345af19093d70b847ae0",
+      "lines": 5
+    },
+    "tune-sound.text.jsonl": {
+      "sha256": "a53eecdb626eec2854e6c049fd16904b524773330382c81a419daca0a5634cff",
+      "lines": 3005
+    },
+    "twin-final.jsonl": {
+      "sha256": "6829a5648aca356baaabc40cbb7fa7e5643a55f465e8fc49003ada62c04fd6ef",
+      "lines": 5
+    },
+    "twin-final.text.jsonl": {
+      "sha256": "bc4746334b9235803d9285056e64f1d4213c104dfeb6cab7ff2659bc85ab88e3",
+      "lines": 4505
+    },
+    "twin-tune.jsonl": {
+      "sha256": "4b8438c784f2d9e92fd099ddc1c993ba6f461c85985b4f619690a1a34f3e3419",
+      "lines": 5
+    },
+    "twin-tune.text.jsonl": {
+      "sha256": "b73565c787fa7d7ddb6bf20855d63f26e5a854197274f8fbdee1cb67fb713cba",
+      "lines": 4505
+    }
+  }
+}
