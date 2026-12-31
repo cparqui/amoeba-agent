@@ -1,0 +1,5 @@
+# Motor signatures of a body in the petri world.
+name: petri
+motor:
+  - (move (dir up down left right))
+  - (eat)
