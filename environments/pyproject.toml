@@ -3,7 +3,7 @@ name = "amoeba-environments"
 version = "0.0.1"
 description = "Test, training and evaluation environments that embody Amoeba cells."
 requires-python = ">=3.11"
-dependencies = ["amoeba-agent"]
+dependencies = ["amoeba-agent", "numpy>=1.26"]
 
 [tool.uv.sources]
 amoeba-agent = { workspace = true }
