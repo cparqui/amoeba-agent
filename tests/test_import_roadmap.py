@@ -55,7 +55,7 @@ class FakeBr:
 def test_counts_match_the_roadmap():
     assert len([e for e in EPICS if e.rid.startswith("P")]) == 8
     assert len([e for e in EPICS if e.rid.startswith("A")]) == 44
-    assert [e.rid for e in EPICS if e.rid.startswith("B")] == [f"B{i}" for i in range(21)]
+    assert [e.rid for e in EPICS if e.rid.startswith("B")] == [f"B{i}" for i in range(24)]
 
 
 def test_labels_and_series():
@@ -145,10 +145,10 @@ def test_every_charter_task_ends_with_context_section():
 def test_apply_is_idempotent_and_wires_edges():
     br = FakeBr()
     r1 = imp.apply(EPICS, CFG, br)
-    assert len(r1["created"]) == 73 and len(r1["edges_added"]) == sum(len(e.needs) for e in EPICS)
+    assert len(r1["created"]) == 76 and len(r1["edges_added"]) == sum(len(e.needs) for e in EPICS)
     r2 = imp.apply(EPICS, CFG, br)
     assert r2["created"] == [] and r2["edges_added"] == [] and r2["charters_created"] == []
-    assert len(br.issues) == 73 + N_CHARTER
+    assert len(br.issues) == 76 + N_CHARTER
     assert "initiative:amoeba-roadmap" in next(iter(br.issues.values()))["labels"]
     assert not any(c[0] == "update" for c in br.calls)
     for i in br.issues.values():

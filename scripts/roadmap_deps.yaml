@@ -44,6 +44,9 @@ rphase:
   B18: 7
   B19: 7
   B20: 7
+  B21: 7
+  B22: 7
+  B23: 7
 
 # <experiment>: [experiments it waits for]
 needs:
@@ -68,10 +71,13 @@ needs:
   B14: [B13]                    # L3
   B15: [B14]                    # L4
   B16: [B15]                    # L5
-  B17: [B11]                    # C0 opens after L0
+  B17: [B11, B21]               # C0 opens after L0 and W0 (tiled video needs a W0 cell)
   B18: [B12, B17]               # C1 opens after L1 and C0
   B19: [B18]                    # C2
   B20: [B15, B19]               # C3 opens after L4 and C2
+  B21: [P7]                     # W0: watch and predict; needs the Phase 7 tile pipeline and Express renderer
+  B22: [B17]                    # bus ablation runs from C0 on
+  B23: [B16, B20]               # C4 video call opens after L5 and C3
 
 # Free-text notes carried into the epic description.
 notes:

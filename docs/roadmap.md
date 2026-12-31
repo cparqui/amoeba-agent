@@ -29,11 +29,13 @@ The goal is to show that enough intelligence to run a PMDA loop can be had from 
 
 ## Trajectory
 
-Two stages. First, build one audio-visual JEPA cell and make it work on level L0 (AV Petri); that cell becomes the **baseline**. Then climb the [ladder of environments](environments.md): every change has to beat the current baseline at the current level before it moves up a level.
+Two stages. First, build one audio-visual JEPA cell and make it work on level L0 (AV Petri), while the same cell learns to watch real video and predict it (W0); the L0 graduate becomes the **baseline**. Then climb the [ladder of environments](environments.md): every change has to beat the current baseline at the current level before it moves up a level.
 
 ```mermaid
 flowchart LR
     R0[R0 Workbench and AV Petri] --> R1[R1 Graph lowers surprise, frozen weights]
+    R0 --> W0[W0 Watch and predict]
+    W0 --> C0
     R1 --> R2[R2 Memory grows in the graph]
     R2 --> R3[R3 Full cell lives and acts = L0 baseline]
     R3 --> L1[L1 AV Gridworlds and Craftax]
@@ -47,6 +49,8 @@ flowchart LR
     C1 --> C2[C2 Melting Pot]
     L4 --> C3[C3 Continual swarm]
     C2 --> C3
+    C3 --> C4[C4 Video call with a person]
+    L5 --> C4
 ```
 
 ### Stage 1: build the baseline cell on L0
@@ -54,6 +58,7 @@ flowchart LR
 | Step | Build | Exit | Experiments | Estimate |
 |---|---|---|---|---|
 | **R0** | Phase 7: the `amoeba-models` package (own `src/`, optional `models` group), AV Petri, rollouts with randomized rules, train and eval commands on the existing MLflow tracking, `Scorer` adapter. Built only as far as R1 needs | A LeWorldModel-scale predictor trains on AV Petri rollouts in under an hour on the reference machine; evaluation repeats across seeds | none | 1–2 weeks |
+| **W0** | Tile sampler and shards for natural video with sound; Express renderer trained on frozen latents | B21 passes: latent prediction beats copying the last tick at 0.5, 1 and 2 s on held-out video, and the rendered predictions do too | B21 | 2–3 weeks, alongside R1 |
 | **R1** | Tiny trained audio-visual encoder (1–5M parameters); action- and graph-conditioned predictor with a Gaussian head; hand-written true and false rule relations | B3 passes on held-out rule instances with frozen weights, and the frozen world model meets the B0 thresholds | B3; A1.3.1 alongside as the oracle | 2–3 weeks |
 | **R2** | Edit acceptance (ΔJ on a replay window, held-out check); proposals from a rule enumerator, so no language model runs in the loop | B4 passes; resetting the graph restores the surprise | B4 | 2–3 weeks |
 | **R3** | Expected-free-energy Decide; drive function in the genome; affordances as s-expression signatures | B6 passes and the cell graduates L0 (B11). It is the first baseline | B6, B11 | 2–3 weeks |
@@ -65,14 +70,15 @@ flowchart LR
 | Level | Opens when | Experiments | Also run there |
 |---|---|---|---|
 | L1 AV Gridworlds, Craftax | L0 graduated | B12 | B5 (learned writer) and sleep consolidation; first populations with variation and selection |
-| C0 split-view AV Petri | L0 graduated | B17 | Cross-verified consensus with majority voting as a control |
+| C0 tiled video, split-view AV Petri: the A/V bus | W0 and L0 graduated | B17 | B22 begins: what each bus adds |
 | L2 ARC-AGI-3 | L1 graduated | B13 | |
-| C1 multi-agent Craftax | L1 and C0 graduated | B18 | B7 (latent consensus); B9 and B10 size the cells first |
+| C1 tiled video, multi-agent Craftax: the latent bus | L1 and C0 graduated | B18 | B7 (alignment); B9 and B10 size the cells first |
 | L3 AV physics | L2 graduated | B14 | B1: the audio-visual encoder at scale, or an adopted pretrained one |
-| C2 Melting Pot | C1 graduated | B19 | |
+| C2 hidden-rule gridworlds, Melting Pot: the symbol bus | C1 graduated | B19 | Cross-verified consensus, with majority voting as a control (A4.3) |
 | L4 SoundSpaces houses | L3 graduated | B15 | |
 | C3 continual swarm | L4 and C2 graduated | B20 | |
-| L5 Language | L4 graduated | B16 | B8 and B2: text as a third stream and a renderer |
+| L5 Language | L4 graduated | B16 | B8 and B2: text inbox and outbox |
+| C4 video call with a person | C3 and L5 graduated | B23 | Fast path for turn-taking, consensus path behind it |
 
 ### Milestones on the ladder
 
@@ -86,8 +92,8 @@ The milestones and hypotheses keep their meaning; each is now shown at a level.
 | M3 the cell lives and acts | R3 (B6, B11) | A2.1–A2.5 |
 | M4 experience becomes weights (H4) | L1 | A2.6, A6.1–A6.3 |
 | M5 selection improves cells (H2) | L1 | A3.1–A3.4 |
-| M6 colony consensus (H3) | C0–C2 | A4.1–A4.5 |
-| M7 continual swarm learning (H5) | C3 | A5.1–A5.5 |
+| M6 colony consensus (H3) | C0–C2, one bus per level | A4.1–A4.5 |
+| M7 continual swarm learning (H5) | C3, then C4 | A5.1–A5.5 |
 
 Track A experiments keep their definitions in Phases 0–6 below. They are run again on the latent cell where a level needs them, with the same IDs and the level stated.
 
@@ -110,7 +116,7 @@ Track A experiments keep their definitions in Phases 0–6 below. They are run a
 
 The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an action-conditioned latent world model used for both surprise and Decide, a graph writer accepted by predictive gain, and an action renderer.
 
-- **Track B, the main line.** Experiments B0–B20 in [custom-models-track.md](custom-models-track.md). It builds the audio-visual JEPA cell and takes it up the ladder of levels.
+- **Track B, the main line.** Experiments B0–B23 in [custom-models-track.md](custom-models-track.md). It builds the audio-visual JEPA cell and takes it up the ladder of levels.
 - **Track A, the reference.** The prompted-SLM cell of Phases 0–6. Frozen: it runs A1.3.1 as an oracle, gives the LM-scorer arm in head-to-head comparisons, and proposes graph edits where the world is text. Its other series pause.
 
 | Track B experiment | Question | Level | Gates |
@@ -136,6 +142,9 @@ The target cell is [latent PMDA](latent-pmda.md): a shared JEPA encoder, an acti
 | B18 | Does a colony graduate C1? | C1 | C2 opens |
 | B19 | Does a colony graduate C2? | C2 | C3 opens |
 | B20 | Does a swarm graduate C3? | C3 | H5 shown |
+| B21 | Does a cell graduate W0 (watch the world and predict its next tick)? | W0 | C0 tiled video |
+| B22 | What does each bus add: A/V, then latent, then symbol? Can cells learn to signal inside the A/V bus? | C0–C2 | The order of colony buses |
+| B23 | Does a swarm graduate C4, a video call with a person? | C4 | |
 
 ## Phase 0: Harness and baselines
 
@@ -317,6 +326,8 @@ The build for step R0 of the trajectory: what the audio-visual JEPA cell needs t
 - Tiny audio-visual encoder (1–5M parameters) and an action- and graph-conditioned predictor with a Gaussian head, trained with the LeJEPA objective
 - Adapter from the predictor to the `Scorer` protocol, reporting S, S_base and ΔS
 - Level suite for L0 (tuning and held-out splits, metrics, per-step budget), following [environments.md](environments.md)
+- The cell's ports as interfaces (Sense, Express, Body, Drive, Peer), with Body attached for AV Petri only
+- For W0: a tile sampler (64×64 at several scales, weighted toward motion) that cuts natural video with sound into shards, and the Express renderer trained on frozen latents
 
 **Environments**
 - AV Petri: the petri grid rendered as a small image, with procedural sound for steps, eating, a tone per food colour and a low-energy hum; variants with the hidden rule in sight only, in sound only, and across both

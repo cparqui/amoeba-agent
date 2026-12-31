@@ -1,17 +1,17 @@
 # Environments and levels
 
-Amoeba's agents climb a ladder of environments. Each **level** is a set of environments with a frozen test suite. Single cells climb levels L0–L5; colonies climb levels C0–C3 once a single cell has graduated the matching level. The ladder is the program's measure of progress: a level passed is a claim shown, at that level of difficulty.
+Amoeba's agents climb a ladder of environments. Each **level** is a set of environments with a frozen test suite. Single cells start at W0 (watching) and L0 (acting) and climb to L5; colonies climb levels C0–C4 once a single cell has graduated the matching level. The ladder is the program's measure of progress: a level passed is a claim shown, at that level of difficulty.
 
 Petri world is level 0, not the program. It stays because it is the one environment where everything is known (the rule, `H_true`, the state), so it is where a failure can be diagnosed.
 
 ## One interface for every level
 
-Each level reaches the cell through the same interface ([Cell interface](latent-pmda.md#cell-interface)): camera frames and microphone audio in, one tick at a time; a motor call, voice and display out. An environment adapter renders the world into those streams and turns motor calls into the environment's own actions. A world with no sound (ARC-AGI-3) sends silence; internal state such as energy is shown and heard, not passed as numbers. Voice and display have no effect in single-cell levels except as a record of what the cell expects; from C0 on, other cells perceive them.
+Each level reaches the cell through its ports ([Cell interface](latent-pmda.md#cell-interface-ports)). Sense and Express (video and audio) are always there. A level adds the ports its embodiment needs: a Body port for worlds the cell moves in (L0–L4), Peer ports for colonies (C0 on), a Drive port where something sets the cell's goals. An environment adapter renders the world into those streams and turns motor calls into the environment's own actions. A world with no sound (ARC-AGI-3) sends silence; a wall bump arrives as touch and sound, never as a reward.
 
 ## The baseline ratchet
 
 1. **Fixed suites.** Each level has a tuning split and a held-out split (unseen rule instances, seeds, maps or games), fixed before any candidate runs on it.
-2. **One baseline per level.** The baseline at a level is the best agent that has graduated it. The first baseline is the audio-visual JEPA cell built in B11 on L0. The prompted-SLM cell (Track A) is a reference, not a baseline.
+2. **One baseline per level.** The baseline at a level is the best agent that has graduated it. At W0 the first baseline is copying the last tick, until a cell beats it (B21); at L0 it is the audio-visual JEPA cell built in B11. The prompted-SLM cell (Track A) is a reference, not a baseline.
 3. **Promotion.** A change (a component, objective, model size, prior or communication pattern) moves up to the next level only if, on the held-out split of the current level, it beats that level's baseline by the level's margin across at least 3 seeds, at equal or lower compute per step, and stays within tolerance on the held-out suites of every lower level.
 4. **Graduation.** An agent graduates a level when it also meets the level's absolute exit bar. It then becomes that level's baseline, and the next level opens.
 5. **Colonies.** A colony is compared with the best single cell at equal total compute. A colony level opens when a single cell has graduated the matching single-cell level.
@@ -24,6 +24,7 @@ Margins and tolerances are set in each level's charter before its first run.
 
 | Level | Environments | Senses | What is new | Pretraining data | Held-out split | Exit bar |
 |---|---|---|---|---|---|---|
+| **W0** | Watching (no body): natural video with sound, cut into 64×64 tiles at several scales, from full-resolution patches of a small region to the whole frame downsampled | Video, audio | Predicting the next tick of the real world, and showing the prediction on Express | The W0 corpus (below), randomized tiles and scales | Videos and sources not used in training | Latent prediction beats copying the last tick at horizons of 0.5, 1 and 2 s; rendered predictions beat copy-last on held-out video |
 | **L0** | AV Petri (ours): the 7×7 petri grid rendered as a small image, with procedural sound for events (steps, eating, a tone per food colour, a low-energy hum) | Video, audio | Surprise with frozen weights; the graph as memory; drives and the dark room. Variants put the hidden rule in sight only, in sound only, or across both | Rollouts from the petri family with `rule_color`, `rule_factor` and sound mapping drawn at random per episode | Rule instances never seen in pretraining | B3, B4 and B6 pass with frozen weights; the B0 thresholds hold for the frozen world model |
 | **L1** | AV Gridworlds (ours): procedural worlds with several objects, compositional rules and scheduled rule changes. Craftax-Classic with a sound wrapper | Video, audio | Several rules at once; rules that change mid-life; long horizons; several drives (food, water, energy) | Rollouts from both families, randomized | New rule combinations; new Craftax seeds | The graph grows with the number of rules; recovery after a rule change beats the baseline; Craftax survival and achievements beat the baseline at equal environment steps |
 | **L2** | ARC-AGI-3 public games | Video | Novel worlds with no stated goal; goal inference; learning from a handful of episodes | None from ARC games; L0–L1 models only | ARC-AGI-3 games not used in development | Action efficiency and levels completed beat the baseline |
@@ -33,12 +34,15 @@ Margins and tolerances are set in each level's charter before its first run.
 
 ## Colony levels
 
-| Level | Environments | What is new | Exit bar |
-|---|---|---|---|
-| **C0** | Split-view AV Petri: one cell hears, one sees, or each sees one quadrant | Consensus on a rule no single cell can observe | Cross-verified consensus finds the rule; the colony beats the best single cell at equal total compute (A4.3's comparison, on the latent cell) |
-| **C1** | Multi-Agent Craftax and split-view AV Gridworlds | Division of labour; shared graphs under rule change | The colony beats the best single cell at equal total compute; specialization measured as in A4.1 |
-| **C2** | Melting Pot substrates | Social dilemmas; generalizing to unfamiliar co-players | Melting Pot's own scenario scores beat the colony baseline |
-| **C3** | Several cells navigating SoundSpaces houses, plus scheduled changes in every lower level | Swarm learning that continues as the world changes (H5) | After each change, the swarm recovers faster than with consensus, selection or sleep consolidation switched off |
+Colonies build up their communication one bus at a time ([Peer ports](latent-pmda.md#peer-ports-how-cells-talk)): first rendered audio and video, then aligned latents, then s-expressions carrying knowledge. Each level adds one bus and keeps the earlier ones.
+
+| Level | Environments | Bus added | What is new | Exit bar |
+|---|---|---|---|---|
+| **C0** | Tiled video: cells each watch one tile of the same W0 video and must predict what enters their tile from a neighbour's. Split-view AV Petri: one cell hears, one sees | A/V bus | Cells helping each other predict through rendered audio and video alone | A cell's surprise on objects entering its tile falls when it receives its neighbour's Express; the colony beats the best single cell at equal total compute |
+| **C1** | Tiled video; Multi-Agent Craftax; split-view AV Gridworlds | Latent bus | Alignment fitted on shared scenes (B7); division of labour | The latent bus matches or beats the A/V bus at a fraction of the bytes; specialization measured as in A4.1 |
+| **C2** | Split-view AV Gridworlds with rules no single cell can observe; Melting Pot substrates | Symbol bus | A consensus world model: graph fragments accepted only if they lower each receiver's own surprise | Cross-verified consensus beats majority voting (A4.3) and finds the hidden rules; Melting Pot scenario scores beat the colony baseline |
+| **C3** | Several cells navigating SoundSpaces houses, with scheduled changes at every lower level | all three | Swarm learning that continues as the world changes (H5) | After each change the swarm recovers faster than with consensus, selection or sleep consolidation switched off |
+| **C4** | A video call with a person: a gateway splits the call's audio and video across receptor cells; integrator cells keep the consensus graph; effector cells render the swarm's reply on Express | all three, plus Drive from the conversation | A fast path (receptor → effector, at most about 3 hops) for turn-taking within about 300–500 ms, and a slower consensus path behind it | First: the swarm's rendered predictions of the call beat a single cell's. Then conversation, defined when L5 graduates |
 
 ## Hypotheses by level
 
@@ -47,9 +51,27 @@ Margins and tolerances are set in each level's charter before its first run.
 | H0, small models run the whole loop on consumer hardware | L0 |
 | H1, one cell learns, and its graph is why | L0, confirmed at L1 |
 | H2, selection improves cells | L1 |
-| H3, a consensus colony beats isolated cells | C0, confirmed at C1–C2 |
+| H3, a consensus colony beats isolated cells | C2, after the A/V and latent buses of C0–C1 |
 | H4, verified experience can be trained into weights | L1 (sleep between lives) |
-| H5, the combination keeps learning as the world changes | C3 |
+| H5, the combination keeps learning as the world changes | C3, then C4 |
+
+## W0: what the cell watches
+
+W0 needs only video with sound. Each frame yields many training views: a 1920×1080 frame holds about 480 non-overlapping 64×64 tiles at full resolution, 120 at half, 28 at a quarter, 6 at an eighth and 1 for the whole frame, about 635 in all. Those views are strongly correlated, so the corpus is measured in hours and distinct scenes, not tiles; tiles are sampled with weight on motion, so empty sky and walls do not dominate. Each cell sees one tile at one scale per tick, which is the same layout a colony uses: high-resolution cells for small regions, low-resolution cells for the whole view (C0).
+
+Compute is not the limit at this size. A 5M-parameter encoder over 256 tokens costs about 8 GFLOP per sample for a forward and backward pass, so a consumer GPU at about 10 TFLOP/s effective trains on roughly 1,000 samples a second, about 100M a day. Decoding video is the bottleneck, so tiles are cut once into shards at the tick rate.
+
+| Source | Size | Sound | Licence | Use |
+|---|---|---|---|---|
+| Own recordings (rehearsals, streets, nature in and around La Paz) | grows | yes | owned; consent from anyone recorded | the main audio-visual corpus, and the closest to a video call |
+| Egocentric-10K | 10,000 h, 1080p | no | Apache 2.0 | video-only pretraining |
+| HoloAssist | 166 h | yes | CDLA-Permissive-2.0 | audio-visual, hands and objects |
+| Prelinger Archives | about 8,500 films | most | public domain | old, often black and white; useful for variety |
+| EPIC-KITCHENS-100 | 100 h | yes | CC BY-NC 4.0, non-commercial | research only |
+| Ego4D | 3,670 h | yes | licence agreement | research, under its terms |
+| LAION-BVD | 10M h from platform URLs | yes | dataset released CC-BY-4.0 | check whether that covers the videos themselves before use |
+
+**Not YouTube or TikTok downloads.** YouTube's terms prohibit unauthorized downloads and scraping, and YouTube's CEO has called downloading its videos to train a model a clear violation of them. A video's Creative Commons licence does not lift those terms. TikTok's terms have not been checked here.
 
 ## Notes on the external environments
 
@@ -72,3 +94,6 @@ Margins and tolerances are set in each level's charter before its first run.
 - [AV-JEPA (arXiv:2607.15295)](https://arxiv.org/abs/2607.15295); [MJEPA (arXiv:2606.25225)](https://arxiv.org/abs/2606.25225)
 - [Melting Pot](https://github.com/google-deepmind/meltingpot)
 - [VGGSound (arXiv:2004.14368)](https://arxiv.org/abs/2004.14368)
+- [YouTube: your content and third-party training](https://support.google.com/youtube/answer/15509945); [YouTube CEO on training with YouTube videos (Fortune, 2024)](https://fortune.com/2024/04/04/openai-youtube-clear-violation-terms-service-ai-sora-training/)
+- [Egocentric video datasets and licences, including Egocentric-10K and HoloAssist (arXiv:2611.21938)](https://arxiv.org/abs/2611.21938); [EPIC-KITCHENS](https://epic-kitchens.github.io/2021)
+- [Prelinger Archives](https://en.wikipedia.org/wiki/Prelinger_Archives); [LAION-BVD (NeurIPS 2026)](https://neurips.cc/virtual/2026/poster/139546)

@@ -74,10 +74,13 @@ B3, B4 and B6 build the audio-visual cell on AV Petri (level L0 of [environments
 | **B14** | Does the cell graduate level L3? | IntPhys 2 scored by surprise; ThreeDWorld scenes with PyImpact impact sounds, passive then interactive | Meets the L3 exit bar: violation-of-expectation accuracy beats the baseline; material and mass relations lower the surprise of impacts | A6.4 |
 | **B15** | Does the cell graduate level L4? | SoundSpaces 2.0 houses: navigation to image and sound goals, unseen houses held out | Meets the L4 exit bar; reported next to AVJ-WM-B | A2.1 |
 | **B16** | Does the cell graduate level L5? | Transcripts as a third stream; a language renderer from the world model; text worlds through the renderer | Defined when L4 graduates; the prompted-SLM cell is the reference | A2.4 |
-| **B17** | Does a colony graduate level C0? | Split-view AV Petri: one cell hears and one sees, or each sees one quadrant | Cross-verified consensus finds a rule no single cell observes; the colony beats the best single cell at equal total compute; majority voting is the control | A4.3 |
-| **B18** | Does a colony graduate level C1? | Multi-Agent Craftax and split-view AV Gridworlds | Beats the best single cell at equal total compute; specialization measured as in A4.1 | A4.1, A4.4, A4.5 |
-| **B19** | Does a colony graduate level C2? | Melting Pot substrates and scenarios | Melting Pot scenario scores beat the colony baseline | A4.2 |
+| **B17** | Does a colony graduate level C0? | A/V bus only. Tiled video: each cell watches one tile of the same W0 video. Split-view AV Petri: one cell hears and one sees | A cell's surprise on objects entering its tile falls when it receives its neighbour's Express; the colony beats the best single cell at equal total compute | A4.5 |
+| **B18** | Does a colony graduate level C1? | Latent bus added, aligned on scenes shared over the A/V bus (B7). Tiled video, Multi-Agent Craftax and split-view AV Gridworlds | The latent bus matches or beats the A/V bus at a fraction of the bytes; beats the best single cell at equal total compute; specialization measured as in A4.1 | A4.1, A4.5 |
+| **B19** | Does a colony graduate level C2? | Symbol bus added: graph fragments accepted only if they lower the receiver's own surprise. Split-view AV Gridworlds with rules no single cell observes; Melting Pot substrates | Cross-verified consensus finds the hidden rules and beats majority voting; Melting Pot scenario scores beat the colony baseline | A4.2, A4.3, A4.4 |
 | **B20** | Does a swarm graduate level C3? | Several cells in SoundSpaces houses, with scheduled changes at every lower level | After each change the swarm recovers faster than with consensus, selection or sleep consolidation switched off | A5.5 |
+| **B21** | Does a cell graduate level W0? | Natural video with sound, 64×64 tiles at several scales; no body; Express renders the predicted next tick | Latent prediction beats copying the last tick at horizons of 0.5, 1 and 2 s on held-out videos and sources; rendered predictions beat copy-last too | A0.1 |
+| **B22** | What does each colony bus add? | At C0–C2, the same colony with the A/V bus, the latent bus and the symbol bus switched on in turn, at equal compute; an arm where cells may learn their own signals inside the A/V bus | No pass mark: report surprise reduction and consensus accuracy per byte and per tick of latency for each bus | A4.3, A4.4 |
+| **B23** | Does a swarm graduate level C4? | A video call with a person: gateway, receptor, integrator and effector cells; Drive from the conversation | First, the swarm's rendered predictions of the call beat a single cell's; conversation criteria are defined when L5 graduates | A5.5 |
 
 B8 trains only the new layers, so its result shows what joint-embedding training adds to the pretrained base. B1 and B8 train separate embedding spaces. B8 is meant as the text side of B1's: once both have run, its outputs are aligned with B1's transcript side, and paired inputs (the same sentences, and rendered petri frames with their text) should retrieve each other well above chance.
 
@@ -98,7 +101,7 @@ AV Petri's sight-only and sound-only rule variants (Phase 7) take the place of t
 | B6 | Pass | Latent Decide replaces prompted Decide |
 | B7 | Pass | Latent alignment becomes the default consensus substrate from C1 on |
 | B11 | Pass | The cell is the L0 baseline; levels L1 and C0 open |
-| B12, B13, B14, B15, B16, B17, B18, B19, B20 | Pass | The graduating agent becomes that level's baseline and the next level opens (environments.md) |
+| B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B23 | Pass | The graduating agent becomes that level's baseline and the next level opens (environments.md) |
 
 **B0, decided 2026-12-30.** Series `b0-s3` passed its thresholds with an adaptive word-level scorer. It does not count as the latent gate: its thresholds become part of B3's pass criteria, met by the frozen world model on AV Petri. A0.3 and A0.5 keep the LM scorer alone.
 
